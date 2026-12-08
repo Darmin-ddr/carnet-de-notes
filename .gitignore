@@ -1,0 +1,6 @@
+# Nunca subir datos reales de alumnos
+*.xlsx
+*.xls
+*.csv
+carnet-de-notes_*.json
+.claude/
