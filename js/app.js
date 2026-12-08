@@ -7,17 +7,26 @@
   const EVALS = [1, 2, 3];
   const EVAL_NAME = { 1: '1ª evaluación', 2: '2ª evaluación', 3: '3ª evaluación', F: 'Final' };
   const EVAL_SHORT = { 1: '1ª Ev', 2: '2ª Ev', 3: '3ª Ev', F: 'Final' };
-  const DEFAULT_CRITS = ['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '5.3', '6.1', '6.2', '6.3'];
+  const CURRICULOS = self.CURRICULOS || [];
+
+  // Conjuntos de criterios oficiales (copia editable: pesos y concreciones)
+  function marcosOficiales() {
+    return CURRICULOS.map((c) => ({
+      id: c.id, nombre: c.nombre, region: c.region, cursos: c.cursos, oficial: true,
+      comps: JSON.parse(JSON.stringify(c.comps || {})),
+      criterios: c.criterios.map((x) => ({ code: x.code, desc: x.desc, peso: 1 }))
+    }));
+  }
 
   /* =========================================================
    * Estado
    * ========================================================= */
   function defaultState() {
     return {
-      version: 1,
+      version: 2,
       curso: '',
       settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, boletin: 'redondear' },
-      criterios: DEFAULT_CRITS.map((c) => ({ code: c, desc: '', peso: 1 })),
+      marcos: marcosOficiales(),
       grupos: [],
       pruebas: [],
       updated: null,
@@ -40,11 +49,35 @@
     const d = defaultState();
     s.settings = Object.assign({}, d.settings, s.settings || {});
     s.settings.evalWeights = Object.assign({}, d.settings.evalWeights, s.settings.evalWeights || {});
-    s.criterios = s.criterios || d.criterios;
     s.grupos = s.grupos || [];
     s.pruebas = s.pruebas || [];
-    s.pruebas.forEach((p) => { p.notas = p.notas || {}; p.preguntas = p.preguntas || []; p.grupos = p.grupos || []; if (p.peso == null) p.peso = 1; });
+    if (!Array.isArray(s.marcos)) {
+      s.marcos = marcosOficiales();
+      // Versión 1: una sola lista de criterios -> conjunto propio usado por todos los grupos
+      if (Array.isArray(s.criterios)) {
+        const propio = { id: 'propio-' + Date.now().toString(36), nombre: 'Criterios propios', oficial: false, comps: {}, criterios: s.criterios };
+        s.marcos.push(propio);
+        s.grupos.forEach((g) => (g.marcoId = propio.id));
+      }
+      delete s.criterios;
+    }
+    // Añadir conjuntos oficiales nuevos que hayan aparecido en una actualización
+    marcosOficiales().forEach((m) => { if (!s.marcos.some((x) => x.id === m.id)) s.marcos.push(m); });
+    s.grupos.forEach((g) => { g.alumnos = g.alumnos || []; if (!s.marcos.some((m) => m.id === g.marcoId)) g.marcoId = guessMarco(g.nombre, s.marcos); });
+    s.pruebas.forEach((p) => { p.notas = p.notas || {}; p.preguntas = p.preguntas || []; p.grupos = p.grupos || []; if (p.peso == null) p.peso = 1; if (!(p.sobre > 0)) p.sobre = 10; });
+    s.version = 2;
     return s;
+  }
+
+  // Deduce el conjunto de criterios a partir del nombre del grupo ("4º A" -> 3º y 4º ESO)
+  function guessMarco(nombre, marcos) {
+    marcos = marcos || S.marcos;
+    const m = /([1-4])\s*[ºo°]?/.exec(String(nombre || ''));
+    if (m) {
+      const hit = marcos.find((x) => (x.cursos || []).includes(m[1]));
+      if (hit) return hit.id;
+    }
+    return (marcos[marcos.length - 1] || {}).id || null;
   }
 
   let S = load() || defaultState();
@@ -65,7 +98,8 @@
     calPruebaId: null,
     calGrupoId: null,
     resGrupoId: null,
-    resEval: 1
+    resEval: 1,
+    cfgMarcoId: null
   };
 
   /* =========================================================
@@ -102,10 +136,19 @@
     return 0;
   }
   const compOf = (code) => String(code).split('.')[0];
-  const sortedCrits = () => [...S.criterios].sort((a, b) => cmpCode(a.code, b.code));
-  const critByCode = (code) => S.criterios.find((c) => c.code === code);
   const grupoById = (id) => S.grupos.find((g) => g.id === id);
   const pruebaById = (id) => S.pruebas.find((p) => p.id === id);
+  const marcoById = (id) => S.marcos.find((m) => m.id === id);
+  const marcoDeGrupo = (g) => (g && marcoById(g.marcoId)) || S.marcos[0];
+  // El conjunto de criterios de una prueba es el de sus grupos (todos comparten el mismo)
+  function marcoDePrueba(p) {
+    const g = p.grupos.map(grupoById).find(Boolean);
+    return g ? marcoDeGrupo(g) : null;
+  }
+  const sortedCrits = (m) => (m ? [...m.criterios].sort((a, b) => cmpCode(a.code, b.code)) : []);
+  const critByCode = (m, code) => (m ? m.criterios.find((c) => c.code === code) : null);
+  const compName = (m, n) => (m && m.comps && m.comps[n] ? m.comps[n].nombre : '');
+  const marcoCorto = (m) => (m ? m.nombre.replace(/^.*·\s*/, '') : '');
 
   function boletin(n) {
     if (n == null) return null;
@@ -148,8 +191,8 @@
    *     / puntos máximos de esas preguntas × 10. Si el alumno tiene alguna nota en
    *     la prueba, las preguntas en blanco cuentan como 0. Si no tiene ninguna,
    *     no se presentó y la prueba no cuenta para él.
-   *   - Nota global: la nota global (sobre 10) se aplica a todos los criterios
-   *     de la prueba.
+   *   - Nota global: la nota global (sobre la escala de la prueba, p. ej. /10
+   *     o /20) se pasa a /10 y se aplica a todos los criterios de la prueba.
    * Nota de un criterio en un periodo: media (ponderada por el peso de cada
    *   prueba) de las notas de ese criterio en las pruebas del periodo.
    * Nota del periodo: media ponderada (peso de cada criterio) de los criterios
@@ -170,8 +213,9 @@
     const crits = pruebaCrits(p);
     if (p.modo === 'global') {
       if (n.g == null) return null;
-      const out = { total: n.g, crits: {} };
-      crits.forEach((c) => (out.crits[c] = n.g));
+      const g10 = (n.g / (Number(p.sobre) || 10)) * 10;
+      const out = { total: g10, crits: {} };
+      crits.forEach((c) => (out.crits[c] = g10));
       return out;
     }
     const q = n.q || {};
@@ -192,7 +236,7 @@
   }
 
   // Resultado de un alumno sobre un conjunto de pruebas.
-  function resultFromPruebas(alumnoId, pruebas) {
+  function resultFromPruebas(alumnoId, pruebas, marco) {
     const acc = {}; // code -> {sum, w, src:[]}
     pruebas.forEach((p) => {
       const r = notaPrueba(p, alumnoId);
@@ -208,14 +252,14 @@
     });
     const crits = {};
     Object.entries(acc).forEach(([c, a]) => (crits[c] = { nota: a.sum / a.w, src: a.src }));
-    return { crits, nota: notaFromCrits(crits) };
+    return { crits, nota: notaFromCrits(crits, marco) };
   }
 
-  function notaFromCrits(crits) {
+  function notaFromCrits(crits, marco) {
     let sum = 0, w = 0;
     Object.entries(crits).forEach(([c, v]) => {
       if (v.nota == null) return;
-      const crit = critByCode(c);
+      const crit = critByCode(marco, c);
       const peso = crit ? Number(crit.peso) : 1;
       if (!(peso > 0)) return;
       sum += v.nota * peso;
@@ -227,14 +271,14 @@
   const pruebasDe = (grupoId, ev) => S.pruebas.filter((p) => p.grupos.includes(grupoId) && (ev == null || Number(p.eval) === ev));
 
   function evalResult(alumnoId, grupoId, ev) {
-    return resultFromPruebas(alumnoId, pruebasDe(grupoId, ev));
+    return resultFromPruebas(alumnoId, pruebasDe(grupoId, ev), marcoDeGrupo(grupoById(grupoId)));
   }
 
   function finalResult(alumnoId, grupoId) {
     const evs = {};
     EVALS.forEach((e) => (evs[e] = evalResult(alumnoId, grupoId, e)));
     if (S.settings.finalMode === 'continua') {
-      const r = resultFromPruebas(alumnoId, pruebasDe(grupoId, null));
+      const r = resultFromPruebas(alumnoId, pruebasDe(grupoId, null), marcoDeGrupo(grupoById(grupoId)));
       return { evs, crits: r.crits, nota: r.nota };
     }
     let sum = 0, w = 0;
@@ -245,7 +289,7 @@
       sum += n * peso;
       w += peso;
     });
-    const all = resultFromPruebas(alumnoId, pruebasDe(grupoId, null));
+    const all = resultFromPruebas(alumnoId, pruebasDe(grupoId, null), marcoDeGrupo(grupoById(grupoId)));
     return { evs, crits: all.crits, nota: w > 0 ? sum / w : null };
   }
 
@@ -333,9 +377,11 @@
   }
 
   function editorPrueba(p) {
-    const crits = sortedCrits();
+    const marco = marcoDePrueba(p);
+    const crits = sortedCrits(marco);
     const groups = {};
     crits.forEach((c) => (groups[compOf(c.code)] = groups[compOf(c.code)] || []).push(c));
+    const known = new Set(crits.map((c) => c.code));
     const used = pruebaCrits(p);
     const max = pruebaMax(p);
     const nGraded = Object.keys(p.notas).length;
@@ -350,9 +396,11 @@
             <button class="btn icon ghost" title="Duplicar" data-act="dupQ" data-id="${q.id}">⧉</button>
             <button class="btn icon ghost danger" title="Eliminar" data-act="delQ" data-id="${q.id}">✕</button>
           </div>
-          <div class="chips">
-            ${Object.values(groups).map((g) => `<div class="grp">${g.map((c) => `<button class="chip ${(q.criterios || []).includes(c.code) ? 'on' : ''}" title="${esc(c.desc || 'Criterio ' + c.code)}" data-act="togQC" data-id="${q.id}" data-code="${esc(c.code)}">${esc(c.code)}</button>`).join('')}</div>`).join('')}
+          ${marco ? `<div class="chips">
+            ${Object.entries(groups).map(([n, g]) => `<div class="grp" title="CE${esc(n)} ${esc(compName(marco, n))}">${g.map((c) => `<button class="chip ${(q.criterios || []).includes(c.code) ? 'on' : ''}" title="${esc(c.code + ' · ' + (c.desc || ''))}" data-act="togQC" data-id="${q.id}" data-code="${esc(c.code)}">${esc(c.code)}</button>`).join('')}</div>`).join('')}
+            ${(q.criterios || []).filter((c) => !known.has(c)).map((c) => `<button class="chip missing" title="Este criterio no existe en ${esc(marco.nombre)}. Pulsa para quitarlo." data-act="togQC" data-id="${q.id}" data-code="${esc(c)}">${esc(c)} ✕</button>`).join('')}
           </div>
+          ${(q.criterios || []).filter((c) => known.has(c)).length ? `<ul class="critdesc">${(q.criterios || []).filter((c) => known.has(c)).map((c) => `<li><b>${esc(c)}</b> ${esc(critByCode(marco, c).desc || '')}</li>`).join('')}</ul>` : ''}` : ''}
         </td>
       </tr>`).join('');
 
@@ -369,11 +417,16 @@
         <label class="field wide">Nombre<input type="text" value="${esc(p.nombre)}" placeholder="p. ej. Examen unidad 2" data-ch="pNombre"></label>
         <label class="field">Fecha<input type="date" value="${esc(p.fecha || '')}" data-ch="pFecha"></label>
         <label class="field">Evaluación<select data-ch="pEval">${EVALS.map((e) => `<option value="${e}" ${Number(p.eval) === e ? 'selected' : ''}>${EVAL_NAME[e]}</option>`).join('')}</select></label>
+        <label class="field" title="Escala en la que se califica la prueba (10, 20, 100…). En los resultados se pasa a /10.">Nota sobre<input type="text" inputmode="decimal" value="${fmtIn(p.sobre)}" data-ch="pSobre"></label>
         <label class="field" title="Cuánto pesa esta prueba frente a otras que evalúan los mismos criterios">Peso<input type="text" inputmode="decimal" value="${fmtIn(p.peso)}" data-ch="pPeso"></label>
       </div>
       <div>
-        <div class="field" style="margin-bottom:6px">Grupos que la hacen</div>
-        <div class="checks">${S.grupos.map((g) => `<label><input type="checkbox" ${p.grupos.includes(g.id) ? 'checked' : ''} data-ch="pGrupo" data-id="${g.id}"> ${esc(g.nombre)}</label>`).join('')}</div>
+        <div class="field" style="margin-bottom:6px">Grupos que la hacen ${marco ? `<span class="pill grey">${esc(marco.nombre)}</span>` : ''}</div>
+        <div class="checks">${S.grupos.map((g) => {
+          const other = marco && marcoDeGrupo(g).id !== marco.id;
+          return `<label class="${other ? 'muted' : ''}" title="${other ? 'Este grupo usa otros criterios (' + esc(marcoDeGrupo(g).nombre) + ')' : ''}"><input type="checkbox" ${p.grupos.includes(g.id) ? 'checked' : ''} ${other ? 'disabled' : ''} data-ch="pGrupo" data-id="${g.id}"> ${esc(g.nombre)}</label>`;
+        }).join('')}</div>
+        ${marco ? '' : '<p class="hint" style="margin-top:8px">Marca al menos un grupo: los criterios disponibles dependen de su curso.</p>'}
       </div>
     </div>
 
@@ -388,7 +441,7 @@
       ${p.preguntas.length ? `<table class="qtable"><tbody>${rows}</tbody></table>` :
         `<p class="hint">Añade las preguntas o apartados de la prueba. Para cada uno, indica cuántos puntos vale y pulsa los criterios que evalúa. Si es un trabajo o una nota única, basta con una sola «pregunta».</p>`}
       <div class="summary" style="margin-top:12px">
-        <span>Total: <b>${fmt(max, max % 1 ? 2 : 0)} pts</b></span>
+        <span>Total: <b>${fmt(max, max % 1 ? 2 : 0)} pts</b>${Number(p.sobre) !== max && max ? ` <span class="muted">(se califica sobre ${fmt(p.sobre, p.sobre % 1 ? 2 : 0)})</span>` : ''}</span>
         <span>Evalúa: ${used.length ? used.map((c) => `<span class="pill">${esc(c)}</span>`).join(' ') : '<span class="muted">ningún criterio todavía</span>'}</span>
         ${nGraded ? `<span>Calificados: <b>${nGraded}</b></span>` : ''}
       </div>
@@ -432,7 +485,7 @@
       </div>
       ${body}
       <p class="small muted" style="margin-top:10px">${p.modo === 'global'
-        ? 'Nota sobre 10. Se aplica a todos los criterios de la prueba.'
+        ? `Nota sobre ${fmt(p.sobre, p.sobre % 1 ? 2 : 0)} (se cambia en la prueba). Se aplica a todos los criterios de la prueba.`
         : 'Puntos obtenidos en cada pregunta. Si un alumno tiene alguna nota, las casillas en blanco cuentan como 0; si las deja todas en blanco, no se presentó y la prueba no le cuenta.'}
         Usa <b>Intro</b> para bajar a la siguiente fila.</p>
     </div>`;
@@ -440,10 +493,11 @@
 
   function gridCalificar(p, g) {
     const global = p.modo === 'global';
-    const cols = global ? [{ id: 'g', label: 'Nota', sub: pruebaCrits(p).join(' · '), max: 10 }]
+    const sobre = Number(p.sobre) || 10;
+    const cols = global ? [{ id: 'g', label: 'Nota', sub: pruebaCrits(p).join(' · '), max: sobre }]
       : p.preguntas.map((q, i) => ({ id: q.id, label: q.nombre || `P${i + 1}`, sub: (q.criterios || []).join(' · ') || '—', max: Number(q.max) || 0 }));
 
-    const head = `<tr><th class="name">Alumno/a</th>${cols.map((c) => `<th title="${esc(c.label)}">${esc(c.label.length > 14 ? c.label.slice(0, 13) + '…' : c.label)}<span class="crits">/${fmt(c.max, c.max % 1 ? 2 : 0)} · ${esc(c.sub)}</span></th>`).join('')}${global ? '' : '<th class="tot">Nota<span class="crits">/10</span></th>'}</tr>`;
+    const head = `<tr><th class="name">Alumno/a</th>${cols.map((c) => `<th title="${esc(c.label)}">${esc(c.label.length > 14 ? c.label.slice(0, 13) + '…' : c.label)}<span class="crits">/${fmt(c.max, c.max % 1 ? 2 : 0)} · ${esc(c.sub)}</span></th>`).join('')}${global ? '' : `<th class="tot">Nota<span class="crits">/${fmt(sobre, sobre % 1 ? 2 : 0)}</span></th>`}</tr>`;
 
     const rows = g.alumnos.map((a, r) => {
       const n = p.notas[a.id] || {};
@@ -452,7 +506,7 @@
         return `<td class="in"><input type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(v)}" data-a="${a.id}" data-q="${c.id}" data-max="${c.max}" data-r="${r}" data-c="${ci}" aria-label="${esc(a.nombre)} · ${esc(c.label)}"></td>`;
       }).join('');
       const tot = notaPrueba(p, a.id);
-      return `<tr><td class="name" title="${esc(a.nombre)}">${esc(a.nombre)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(tot?.total)}</td>`}</tr>`;
+      return `<tr><td class="name" title="${esc(a.nombre)}">${esc(a.nombre)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
     }).join('');
 
     const foot = `<tr><td class="name">Media</td>${cols.map((c) => `<td data-avg="${c.id}">${colAvg(p, g, c.id)}</td>`).join('')}${global ? '' : `<td data-avg="tot">${totAvg(p, g)}</td>`}</tr>`;
@@ -470,8 +524,10 @@
   }
   function totAvg(p, g) {
     const vals = g.alumnos.map((a) => notaPrueba(p, a.id)?.total).filter((v) => v != null);
-    return vals.length ? fmt(vals.reduce((s, v) => s + v, 0) / vals.length) : '';
+    return vals.length ? fmt(enEscala(p, vals.reduce((s, v) => s + v, 0) / vals.length)) : '';
   }
+  // De /10 a la escala de la prueba
+  const enEscala = (p, v10) => (v10 == null ? null : (v10 * (Number(p.sobre) || 10)) / 10);
 
   function onGradeInput(inp) {
     const p = pruebaById(ui.calPruebaId);
@@ -495,7 +551,7 @@
     const totCell = document.querySelector(`[data-tot="${aid}"]`);
     if (totCell) {
       const t = notaPrueba(p, aid)?.total;
-      totCell.textContent = fmt(t);
+      totCell.textContent = fmt(enEscala(p, t));
       totCell.className = 'tot ' + gradeClass(t);
     }
     const avgCell = document.querySelector(`[data-avg="${qid}"]`);
@@ -544,13 +600,14 @@
   }
 
   function tablaEval(g, ev) {
+    const marco = marcoDeGrupo(g);
     const res = g.alumnos.map((a) => ({ a, r: evalResult(a.id, g.id, ev) }));
-    const codes = sortedCrits().map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
+    const codes = sortedCrits(marco).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
     const nPruebas = pruebasDe(g.id, ev).length;
     if (!codes.length) {
       return `<div class="empty">Todavía no hay notas en la ${EVAL_NAME[ev]} para ${esc(g.nombre)}.${nPruebas ? '' : ' No hay pruebas asignadas a este grupo en esta evaluación.'}</div>`;
     }
-    const head = `<tr><th class="name">Alumno/a</th>${codes.map((c) => `<th title="${esc(critByCode(c)?.desc || '')}">${esc(c)}</th>`).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
+    const head = `<tr><th class="name">Alumno/a</th>${codes.map((c) => `<th title="${esc(critByCode(marco, c)?.desc || '')}">${esc(c)}</th>`).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
       <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
       ${codes.map((c) => { const v = r.crits[c]?.nota; return `<td class="${gradeClass(v)}">${fmt(v)}</td>`; }).join('')}
@@ -565,7 +622,7 @@
   function tablaFinal(g) {
     const continua = S.settings.finalMode === 'continua';
     const res = g.alumnos.map((a) => ({ a, r: finalResult(a.id, g.id) }));
-    const codes = sortedCrits().map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
+    const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
     const head = `<tr><th class="name">Alumno/a</th>${EVALS.map((e) => `<th>${EVAL_SHORT[e]}</th>`).join('')}${codes.map((c) => `<th class="dim" title="Nota del criterio en todo el curso">${esc(c)}</th>`).join('')}<th class="tot">Final</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
       <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
@@ -584,7 +641,7 @@
     if (!g) return;
     const a = g.alumnos.find((x) => x.id === alumnoId);
     const fin = finalResult(a.id, g.id);
-    const crits = sortedCrits();
+    const crits = sortedCrits(marcoDeGrupo(g));
     const evRows = EVALS.map((e) => {
       const r = fin.evs[e];
       const cs = crits.filter((c) => r.crits[c.code]);
@@ -597,7 +654,7 @@
             <td></td><td class="n ${x.nota < 5 ? 'g-fail' : ''}">${fmt(x.nota)}</td></tr>`;
         }).join('');
     }).join('');
-    openModal(`<header><div><h2>${esc(a.nombre)}</h2><span class="muted small">${esc(g.nombre)}</span></div>
+    openModal(`<header><div><h2>${esc(a.nombre)}</h2><span class="muted small">${esc(g.nombre)} · ${esc(marcoDeGrupo(g).nombre)}</span></div>
         <button class="btn ghost" data-act="closeModal">✕</button></header>
       <div class="ficha-evals">
         ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fmt(fin.evs[e].nota) || '—'}</b></div>`).join('')}
@@ -610,17 +667,22 @@
    * Vista: Ajustes
    * ========================================================= */
   function viewConfig() {
-    const crits = sortedCrits();
+    if (!marcoById(ui.cfgMarcoId)) ui.cfgMarcoId = (marcoDeGrupo(S.grupos[0]) || S.marcos[0] || {}).id;
+    const cm = marcoById(ui.cfgMarcoId);
     let lastComp = null;
-    const critRows = crits.map((c) => {
+    const critRows = sortedCrits(cm).map((c) => {
       const comp = compOf(c.code);
       const start = comp !== lastComp; lastComp = comp;
-      return `<tr class="${start ? 'comp-start' : ''}">
-        <td class="code"><input type="text" value="${esc(c.code)}" data-ch="cCode" data-code="${esc(c.code)}"></td>
-        <td class="desc"><input type="text" value="${esc(c.desc)}" placeholder="Descripción (opcional)" data-ch="cDesc" data-code="${esc(c.code)}"></td>
-        <td><input class="num" type="text" inputmode="decimal" value="${fmtIn(c.peso)}" data-ch="cPeso" data-code="${esc(c.code)}"></td>
-        <td><button class="btn icon ghost danger" data-act="delCrit" data-code="${esc(c.code)}" title="Eliminar">✕</button></td></tr>`;
+      const compRow = start && cm.comps && cm.comps[comp]
+        ? `<tr class="comp-row"><td colspan="4" title="${esc(cm.comps[comp].desc || '')}"><b>CE${esc(comp)} · ${esc(cm.comps[comp].nombre)}</b> <span class="muted small">${esc(cm.comps[comp].desc || '')}</span></td></tr>` : '';
+      const a = `data-m="${esc(cm.id)}" data-code="${esc(c.code)}"`;
+      return `${compRow}<tr class="${start ? 'comp-start' : ''}">
+        <td class="code"><input type="text" value="${esc(c.code)}" data-ch="cCode" ${a}></td>
+        <td class="desc"><textarea rows="2" placeholder="Descripción (opcional)" data-ch="cDesc" ${a}>${esc(c.desc)}</textarea></td>
+        <td><input class="num" type="text" inputmode="decimal" value="${fmtIn(c.peso)}" data-ch="cPeso" ${a}></td>
+        <td><button class="btn icon ghost danger" data-act="delCrit" ${a} title="Eliminar">✕</button></td></tr>`;
     }).join('');
+    const enUso = (m) => S.grupos.filter((g) => g.marcoId === m.id).length;
 
     const grupos = S.grupos.map((g) => `
       <div class="card stack">
@@ -630,10 +692,12 @@
             <button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>
             <button class="btn sm danger" data-act="delGrupo" data-id="${g.id}">Eliminar grupo</button></div>
         </div>
+        <label class="field">Criterios de evaluación
+          <select data-ch="gMarco" data-id="${g.id}">${S.marcos.map((m) => `<option value="${esc(m.id)}" ${m.id === g.marcoId ? 'selected' : ''}>${esc(m.nombre)}${m.region ? ' (' + esc(m.region) + ')' : ''}</option>`).join('')}</select></label>
         ${g.alumnos.length ? `<ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}"><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar">✕</button></li>`).join('')}</ul>` : ''}
         <details ${g.alumnos.length ? '' : 'open'}>
           <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
-          <p class="small muted">Pega la lista (un nombre por línea, por ejemplo copiado de Séneca o de Excel).</p>
+          <p class="small muted">Pega la lista (un nombre por línea, por ejemplo copiado de SIGAD o de Excel).</p>
           <textarea rows="5" id="paste-${g.id}" placeholder="Apellidos, Nombre&#10;Apellidos, Nombre&#10;…"></textarea>
           <button class="btn sm primary" data-act="addAl" data-id="${g.id}">Añadir a ${esc(g.nombre)}</button>
         </details>
@@ -648,9 +712,17 @@
       <section>
         <div class="card">
           <h2>Criterios de evaluación</h2>
-          <p class="small muted">El número antes del punto es la competencia específica. El <b>peso</b> indica cuánto cuenta cada criterio en la nota de la evaluación (todos 1 = media simple).</p>
+          <p class="small muted">Cada grupo usa los criterios de su ciclo. Los oficiales son los del currículo de Aragón (Orden ECD/1172/2022); puedes concretar su redacción como en tu programación. El <b>peso</b> indica cuánto cuenta cada criterio en la nota de la evaluación (todos 1 = media simple).</p>
+          <div class="seg" style="margin:6px 0 10px;flex-wrap:wrap">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
+          <p class="small"><b>${esc(cm.nombre)}</b>${cm.region ? ' · ' + esc(cm.region) : ''} · ${cm.criterios.length} criterios · ${enUso(cm)} grupo(s)</p>
           <table class="ctable"><thead><tr><th>Código</th><th>Descripción</th><th>Peso</th><th></th></tr></thead><tbody>${critRows}</tbody></table>
-          <div class="row" style="margin-top:10px"><input type="text" id="newCrit" placeholder="p. ej. 6.4" style="width:100px"><button class="btn sm" data-act="addCrit">+ Criterio</button></div>
+          <div class="row" style="margin-top:10px">
+            <input type="text" id="newCrit" placeholder="p. ej. 6.4" style="width:100px"><button class="btn sm" data-act="addCrit" data-m="${esc(cm.id)}">+ Criterio</button>
+            <span style="flex:1"></span>
+            ${cm.oficial ? `<button class="btn sm" data-act="restoreMarco" data-m="${esc(cm.id)}" title="Recuperar los textos y criterios oficiales (mantiene los pesos)">Restaurar textos oficiales</button>` : ''}
+            <button class="btn sm" data-act="dupMarco" data-m="${esc(cm.id)}">Duplicar</button>
+            ${!cm.oficial ? `<button class="btn sm danger" data-act="delMarco" data-m="${esc(cm.id)}">Eliminar</button>` : ''}
+          </div>
         </div>
 
         <div class="card">
@@ -666,6 +738,14 @@
             <label><input type="radio" name="bol" value="redondear" ${st.boletin !== 'truncar' ? 'checked' : ''} data-ch="boletin"><span>Redondear <small>4,5 → 5 · 6,49 → 6</small></span></label>
             <label><input type="radio" name="bol" value="truncar" ${st.boletin === 'truncar' ? 'checked' : ''} data-ch="boletin"><span>Truncar <small>4,9 → 4 · 6,99 → 6</small></span></label>
           </div>
+        </div>
+
+        <div class="card">
+          <h2>Apariencia</h2>
+          <div class="radio-list">
+            ${[['auto', 'Automática', 'Como el sistema del dispositivo'], ['claro', 'Clara', ''], ['oscuro', 'Oscura', '']].map(([v, t, sub]) => `<label><input type="radio" name="tema" value="${v}" ${window.Tema && Tema.get() === v ? 'checked' : ''} data-ch="tema"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span></label>`).join('')}
+          </div>
+          <p class="small muted">Se guarda en este dispositivo. También se cambia con el botón ◐ de arriba.</p>
         </div>
 
         <div class="card stack">
@@ -692,13 +772,14 @@
    * Acciones
    * ========================================================= */
   function curP() { return pruebaById(ui.pruebaId); }
+  const pruebasDeMarco = (m) => S.pruebas.filter((p) => marcoDePrueba(p) === m);
 
   function newPrueba() {
     const last = S.pruebas[S.pruebas.length - 1];
     const p = {
       id: uid(), nombre: '', fecha: today(), eval: last ? Number(last.eval) : 1,
-      grupos: S.grupos.length === 1 ? [S.grupos[0].id] : (last ? [...last.grupos] : []),
-      peso: 1, modo: 'preguntas', preguntas: [], notas: {}
+      grupos: S.grupos.length === 1 ? [S.grupos[0].id] : (last ? last.grupos.filter(grupoById) : []),
+      peso: 1, sobre: last ? Number(last.sobre) || 10 : 10, modo: 'preguntas', preguntas: [], notas: {}
     };
     S.pruebas.push(p);
     ui.pruebaId = p.id;
@@ -781,7 +862,7 @@
     addGrupo: () => {
       const nombre = prompt('Nombre del grupo:', `4º ${'ABCDEFGH'[S.grupos.length] || ''}`);
       if (!nombre) return;
-      S.grupos.push({ id: uid(), nombre: nombre.trim(), alumnos: [] }); save(); render();
+      S.grupos.push({ id: uid(), nombre: nombre.trim(), alumnos: [], marcoId: guessMarco(nombre) }); save(); render();
     },
     delGrupo: (d) => {
       const g = grupoById(d.id);
@@ -808,18 +889,44 @@
       g.alumnos = g.alumnos.filter((x) => x.id !== d.id);
       S.pruebas.forEach((p) => delete p.notas[d.id]); save(); render();
     },
-    addCrit: () => {
-      const inp = $('#newCrit'); const code = inp.value.trim();
-      if (!code) return;
-      if (critByCode(code)) return toast('Ese criterio ya existe');
-      S.criterios.push({ code, desc: '', peso: 1 }); save(); render();
+    addCrit: (d) => {
+      const m = marcoById(d.m); const inp = $('#newCrit'); const code = inp.value.trim();
+      if (!code || !m) return;
+      if (critByCode(m, code)) return toast('Ese criterio ya existe');
+      m.criterios.push({ code, desc: '', peso: 1 }); save(); render();
     },
     delCrit: (d) => {
-      const usedIn = S.pruebas.filter((p) => pruebaCrits(p).includes(d.code));
+      const m = marcoById(d.m);
+      const ps = pruebasDeMarco(m);
+      const usedIn = ps.filter((p) => pruebaCrits(p).includes(d.code));
       if (usedIn.length && !confirm(`El criterio ${d.code} se usa en ${usedIn.length} prueba(s). Si lo eliminas, se quitará de sus preguntas. ¿Continuar?`)) return;
-      S.criterios = S.criterios.filter((c) => c.code !== d.code);
-      S.pruebas.forEach((p) => p.preguntas.forEach((q) => (q.criterios = (q.criterios || []).filter((c) => c !== d.code))));
+      m.criterios = m.criterios.filter((c) => c.code !== d.code);
+      ps.forEach((p) => p.preguntas.forEach((q) => (q.criterios = (q.criterios || []).filter((c) => c !== d.code))));
       save(); render();
+    },
+    cfgMarco: (d) => { ui.cfgMarcoId = d.id; render(); },
+    restoreMarco: (d) => {
+      const m = marcoById(d.m); const of = marcosOficiales().find((x) => x.id === d.m);
+      if (!m || !of) return;
+      if (!confirm(`¿Restaurar los criterios oficiales de «${m.nombre}»? Se perderán los cambios de redacción (los pesos se mantienen).`)) return;
+      const pesos = Object.fromEntries(m.criterios.map((c) => [c.code, c.peso]));
+      m.criterios = of.criterios.map((c) => ({ ...c, peso: pesos[c.code] ?? 1 }));
+      m.comps = of.comps; save(); render(); toast('Criterios oficiales restaurados');
+    },
+    dupMarco: (d) => {
+      const m = marcoById(d.m);
+      const nombre = prompt('Nombre del nuevo conjunto de criterios:', m.nombre + ' (propio)');
+      if (!nombre) return;
+      const c = JSON.parse(JSON.stringify(m));
+      Object.assign(c, { id: 'propio-' + uid(), nombre: nombre.trim(), oficial: false });
+      S.marcos.push(c); ui.cfgMarcoId = c.id; save(); render();
+      toast('Conjunto creado. Asígnalo a un grupo para usarlo.');
+    },
+    delMarco: (d) => {
+      const m = marcoById(d.m);
+      if (S.grupos.some((g) => g.marcoId === m.id)) return alert('Hay grupos que usan estos criterios. Cámbiales los criterios antes de eliminarlos.');
+      if (!confirm(`¿Eliminar «${m.nombre}»?`)) return;
+      S.marcos = S.marcos.filter((x) => x.id !== m.id); ui.cfgMarcoId = null; save(); render();
     },
     backup: () => {
       const name = `carnet-de-notes_${(S.curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}.json`;
@@ -839,6 +946,18 @@
     pNombre: (el) => { curP().nombre = el.value.trim(); save(); render(); },
     pFecha: (el) => { curP().fecha = el.value; save(); render(); },
     pEval: (el) => { curP().eval = Number(el.value); save(); render(); },
+    pSobre: (el) => {
+      const p = curP(); const v = parseNum(el.value);
+      if (!(v > 0)) { toast('La nota máxima debe ser un número mayor que 0'); el.value = fmtIn(p.sobre); return; }
+      const old = Number(p.sobre) || 10;
+      if (v === old) return;
+      const globales = Object.values(p.notas).filter((n) => n.g != null);
+      if (globales.length) {
+        if (!confirm(`Ya hay ${globales.length} nota(s) globales puestas sobre ${fmt(old, old % 1 ? 2 : 0)}. ¿Convertirlas a la nueva escala (sobre ${fmt(v, v % 1 ? 2 : 0)})?`)) { el.value = fmtIn(old); return; }
+        globales.forEach((n) => (n.g = Math.round((n.g * v / old) * 100) / 100));
+      }
+      p.sobre = v; save(); render();
+    },
     pPeso: (el) => {
       const v = parseNum(el.value);
       if (!(v > 0)) { toast('El peso debe ser un número mayor que 0'); el.value = fmtIn(curP().peso); return; }
@@ -846,7 +965,10 @@
     },
     pGrupo: (el) => {
       const p = curP(); const id = el.dataset.id;
-      p.grupos = el.checked ? [...new Set([...p.grupos, id])] : p.grupos.filter((x) => x !== id);
+      const nuevos = el.checked ? [...new Set([...p.grupos, id])] : p.grupos.filter((x) => x !== id);
+      const conNotas = !el.checked && grupoById(id).alumnos.filter((a) => p.notas[a.id]).length;
+      if (conNotas && !confirm(`${grupoById(id).nombre} ya tiene ${conNotas} alumno(s) calificados en esta prueba. Si lo quitas, esas notas dejarán de contar. ¿Continuar?`)) { el.checked = true; return; }
+      p.grupos = nuevos;
       save(); render();
     },
     qNombre: (el) => { curP().preguntas.find((q) => q.id === el.dataset.id).nombre = el.value.trim(); save(); },
@@ -858,21 +980,30 @@
     },
     calPrueba: (el) => { ui.calPruebaId = el.value; render(); },
     gNombre: (el) => { if (el.value.trim()) { grupoById(el.dataset.id).nombre = el.value.trim(); save(); } },
+    gMarco: (el) => {
+      const g = grupoById(el.dataset.id);
+      const ps = S.pruebas.filter((p) => p.grupos.includes(g.id));
+      const compartidas = ps.filter((p) => p.grupos.some((x) => x !== g.id && grupoById(x)?.marcoId !== el.value));
+      if (compartidas.length && !confirm(`${g.nombre} comparte ${compartidas.length} prueba(s) con grupos de otro ciclo. Se quitará de esas pruebas (sus notas en ellas dejarán de contar). ¿Continuar?`)) { el.value = g.marcoId; return; }
+      compartidas.forEach((p) => (p.grupos = p.grupos.filter((x) => x !== g.id)));
+      g.marcoId = el.value; save(); render();
+    },
     aNombre: (el) => {
       const a = grupoById(el.dataset.g).alumnos.find((x) => x.id === el.dataset.id);
       if (el.value.trim()) { a.nombre = el.value.trim(); save(); } else el.value = a.nombre;
     },
     cCode: (el) => {
+      const m = marcoById(el.dataset.m);
       const old = el.dataset.code, nu = el.value.trim();
       if (!nu || nu === old) { el.value = old; return; }
-      if (critByCode(nu)) { toast('Ese código ya existe'); el.value = old; return; }
-      critByCode(old).code = nu;
-      S.pruebas.forEach((p) => p.preguntas.forEach((q) => (q.criterios = (q.criterios || []).map((c) => (c === old ? nu : c)))));
+      if (critByCode(m, nu)) { toast('Ese código ya existe'); el.value = old; return; }
+      critByCode(m, old).code = nu;
+      pruebasDeMarco(m).forEach((p) => p.preguntas.forEach((q) => (q.criterios = (q.criterios || []).map((c) => (c === old ? nu : c)))));
       save(); render();
     },
-    cDesc: (el) => { critByCode(el.dataset.code).desc = el.value.trim(); save(); },
+    cDesc: (el) => { critByCode(marcoById(el.dataset.m), el.dataset.code).desc = el.value.trim(); save(); },
     cPeso: (el) => {
-      const c = critByCode(el.dataset.code); const v = parseNum(el.value);
+      const c = critByCode(marcoById(el.dataset.m), el.dataset.code); const v = parseNum(el.value);
       if (v == null || Number.isNaN(v) || v < 0) { toast('El peso debe ser un número (0 para no contarlo)'); el.value = fmtIn(c.peso); return; }
       c.peso = v; save();
     },
@@ -884,6 +1015,7 @@
       S.settings.evalWeights[el.dataset.ev] = v; save();
     },
     curso: (el) => { S.curso = el.value.trim(); save(); },
+    tema: (el) => { if (window.Tema) Tema.set(el.value); },
     importFile: (el) => onImportFile(el),
     importDef: () => renderImportPreview(),
     restore: (el) => {
@@ -892,7 +1024,7 @@
       r.onload = () => {
         try {
           const data = JSON.parse(r.result);
-          if (!data || !Array.isArray(data.criterios) || !Array.isArray(data.pruebas)) throw new Error('El archivo no es una copia de Carnet de notes.');
+          if (!data || !Array.isArray(data.pruebas) || !(Array.isArray(data.marcos) || Array.isArray(data.criterios))) throw new Error('El archivo no es una copia de Carnet de notes.');
           const n = data.pruebas.length, ng = (data.grupos || []).length;
           if (!confirm(`Cargar la copia «${f.name}» (${ng} grupos, ${n} pruebas)? Sustituye los datos actuales de este dispositivo.`)) return;
           S = migrate(data); S.lastBackup = Date.now(); save(); render(); toast('Copia cargada');
@@ -913,7 +1045,7 @@
     S.grupos.forEach((g) => {
       EVALS.forEach((e) => {
         const res = g.alumnos.map((a) => ({ a, r: evalResult(a.id, g.id, e) }));
-        const codes = sortedCrits().map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
+        const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
         if (!codes.length) return;
         sheets.push({
           name: `${g.nombre} ${EVAL_SHORT[e]}`,
@@ -923,7 +1055,7 @@
         });
       });
       const res = g.alumnos.map((a) => ({ a, r: finalResult(a.id, g.id) }));
-      const codes = sortedCrits().map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
+      const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
       sheets.push({
         name: `${g.nombre} Final`,
         widths: [28, 8, 8, 8, ...codes.map(() => 7), 8, 9],
@@ -932,17 +1064,22 @@
       });
     });
     // Hoja con las notas brutas de cada prueba
-    const raw = [['Prueba', 'Evaluación', 'Fecha', 'Grupo', 'Alumno/a', 'Pregunta', 'Criterios', 'Puntos', 'Máximo', 'Nota prueba /10']];
+    const raw = [['Prueba', 'Evaluación', 'Fecha', 'Grupo', 'Alumno/a', 'Pregunta', 'Criterios', 'Puntos', 'Máximo', 'Nota prueba', 'Sobre', 'Nota /10']];
     S.pruebas.forEach((p) => p.grupos.forEach((gid) => {
       const g = grupoById(gid); if (!g) return;
       g.alumnos.forEach((a) => {
         const n = p.notas[a.id]; if (!n) return;
-        const tot = r2(notaPrueba(p, a.id)?.total);
-        if (p.modo === 'global') raw.push([p.nombre, Number(p.eval), p.fecha, g.nombre, a.nombre, 'Nota global', pruebaCrits(p).join(' '), n.g, 10, tot]);
-        else p.preguntas.forEach((q, i) => raw.push([p.nombre, Number(p.eval), p.fecha, g.nombre, a.nombre, q.nombre || `P${i + 1}`, (q.criterios || []).join(' '), (n.q || {})[q.id] ?? 0, Number(q.max), tot]));
+        const t10 = notaPrueba(p, a.id)?.total;
+        const tail = [r2(enEscala(p, t10)), Number(p.sobre) || 10, r2(t10)];
+        if (p.modo === 'global') raw.push([p.nombre, Number(p.eval), p.fecha, g.nombre, a.nombre, 'Nota global', pruebaCrits(p).join(' '), n.g, Number(p.sobre) || 10, ...tail]);
+        else p.preguntas.forEach((q, i) => raw.push([p.nombre, Number(p.eval), p.fecha, g.nombre, a.nombre, q.nombre || `P${i + 1}`, (q.criterios || []).join(' '), (n.q || {})[q.id] ?? 0, Number(q.max), ...tail]));
       });
     }));
-    if (raw.length > 1) sheets.push({ name: 'Notas por prueba', widths: [24, 10, 11, 8, 28, 14, 12, 8, 8, 12], rows: raw });
+    if (raw.length > 1) sheets.push({ name: 'Notas por prueba', widths: [24, 10, 11, 8, 28, 14, 12, 8, 8, 11, 7, 9], rows: raw });
+    // Criterios usados por cada grupo, con su texto
+    const usados = [...new Set(S.grupos.map((g) => g.marcoId))].map(marcoById).filter(Boolean);
+    usados.forEach((m) => sheets.push({ name: 'Criterios ' + marcoCorto(m), widths: [8, 120, 6],
+      rows: [['Criterio', 'Descripción', 'Peso'], ...sortedCrits(m).map((c) => [c.code, c.desc || '', Number(c.peso)])] }));
     const bytes = XLSX.build(sheets);
     download(`notas_${(S.curso || 'curso').replace(/[^\w\-]+/g, '_')}_${today()}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
@@ -972,7 +1109,8 @@
       { name: 'Instrucciones', widths: [100], rows: [
         ['Cómo rellenar la plantilla'],
         ['· Una fila por alumno. Columna A: grupo (p. ej. 4º A). Columna B: nombre (p. ej. García López, Ana).'],
-        ['· Puedes copiar y pegar las listas desde Séneca o desde otro Excel.'],
+        ['· Puedes copiar y pegar las listas desde SIGAD o desde otro Excel.'],
+        ['· El curso se deduce del nombre del grupo (1º, 2º, 3º, 4º) para asignar los criterios de su ciclo.'],
         ['· Si un grupo no existe en la app, se creará automáticamente.'],
         ['· Los alumnos que ya estén en su grupo con el mismo nombre no se duplican.'],
         ['· No cambies el nombre de las columnas de la hoja «Alumnos».']
@@ -1069,7 +1207,7 @@
       <h3>Vista previa</h3>
       ${sinGrupo ? `<p class="small" style="color:var(--ambre)">${sinGrupo} alumno(s) sin grupo. Se añadirán a:
         <select id="import-def" data-ch="importDef">${S.grupos.map((g) => `<option ${g.nombre === defSel ? 'selected' : ''}>${esc(g.nombre)}</option>`).join('')}<option value="" ${defSel ? '' : 'selected'}>(no importarlos)</option></select></p>` : ''}
-      <ul class="small" style="padding-left:18px">${plan.map((p) => `<li><b>${esc(p.nombre)}</b>${p.existing ? '' : ' <span class="pill">grupo nuevo</span>'}: ${p.add.length} alumno(s) nuevos${p.dup ? ` · ${p.dup} ya estaban (se omiten)` : ''}
+        <ul class="small" style="padding-left:18px">${plan.map((p) => `<li><b>${esc(p.nombre)}</b>${p.existing ? '' : ` <span class="pill">grupo nuevo · ${esc(marcoCorto(marcoById(guessMarco(p.nombre))))}</span>`}: ${p.add.length} alumno(s) nuevos${p.dup ? ` · ${p.dup} ya estaban (se omiten)` : ''}
         ${p.add.length ? `<div class="muted">${p.add.slice(0, 4).map(esc).join(' · ')}${p.add.length > 4 ? ' …' : ''}</div>` : ''}</li>`).join('')}</ul>
       <div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="doImport" ${total ? '' : 'disabled'}>Importar ${total} alumno(s)</button></div>
     </div>`;
@@ -1082,7 +1220,7 @@
     let n = 0;
     plan.forEach((p) => {
       let g = p.existing;
-      if (!g) { g = { id: uid(), nombre: p.nombre, alumnos: [] }; S.grupos.push(g); }
+      if (!g) { g = { id: uid(), nombre: p.nombre, alumnos: [], marcoId: guessMarco(p.nombre) }; S.grupos.push(g); }
       p.add.forEach((nombre) => { g.alumnos.push({ id: uid(), nombre }); n++; });
     });
     save(); closeModal(); render();
@@ -1109,17 +1247,17 @@
       ['Álvarez Ruiz, Lucía', 'Benítez Mora, Hugo', 'Castro Gil, Martina', 'Díaz Prieto, Leo', 'Escobar Vela, Sofía', 'Fernández Ortega, Mateo', 'García Soto, Valeria', 'Herrera León, Pablo'],
       ['Iglesias Rey, Carmen', 'Jiménez Paz, Daniel', 'López Arias, Julia', 'Márquez Sanz, Álex', 'Navarro Cruz, Paula', 'Ortiz Vidal, Marcos', 'Pérez Lara, Noa']
     ];
-    s.grupos = ['4º A', '4º B'].map((n, i) => ({ id: uid(), nombre: n, alumnos: nombres[i].map((x) => ({ id: uid(), nombre: x })) }));
+    s.grupos = ['4º A', '4º B'].map((n, i) => ({ id: uid(), nombre: n, marcoId: guessMarco(n, s.marcos), alumnos: nombres[i].map((x) => ({ id: uid(), nombre: x })) }));
     const all = s.grupos.map((g) => g.id);
     let seed = 7;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     const mk = (nombre, ev, fecha, qs, modo = 'preguntas') => {
-      const p = { id: uid(), nombre, eval: ev, fecha, grupos: all, peso: 1, modo, notas: {},
+      const p = { id: uid(), nombre, eval: ev, fecha, grupos: all, peso: 1, sobre: modo === 'global' ? 20 : 10, modo, notas: {},
         preguntas: qs.map(([n, max, cs]) => ({ id: uid(), nombre: n, max, criterios: cs })) };
       s.grupos.forEach((g) => g.alumnos.forEach((a, k) => {
         if (rnd() < 0.05) return; // alguna ausencia
         const nivel = 0.35 + ((k * 37) % 60) / 100;
-        if (modo === 'global') p.notas[a.id] = { q: {}, g: Math.round(Math.min(10, Math.max(0, nivel * 10 + (rnd() - 0.5) * 3)) * 2) / 2 };
+        if (modo === 'global') p.notas[a.id] = { q: {}, g: Math.round(Math.min(20, Math.max(0, nivel * 20 + (rnd() - 0.5) * 6))) };
         else {
           const q = {};
           p.preguntas.forEach((pr) => { q[pr.id] = Math.round(Math.min(1, Math.max(0, nivel + (rnd() - 0.5) * 0.5)) * pr.max * 4) / 4; });
@@ -1164,6 +1302,7 @@
     if (e.key === 'Escape' && !$('#modal').hidden) return closeModal();
     gridKey(e);
   });
+  document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
   document.addEventListener('focusin', (e) => {
     if (e.target.matches('#calgrid input')) e.target.select();
   });

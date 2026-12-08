@@ -2,8 +2,8 @@
 
 App web instalable (PWA) para evaluar por criterios (LOMLOE) en Francés:
 
-1. **Ajustes** – importar alumnos desde plantilla Excel, criterios de evaluación (con peso), forma de calcular la nota final y la del boletín.
-2. **Pruebas** – crear exámenes/trabajos: preguntas, puntos y criterios que evalúa cada una.
+1. **Ajustes** – importar alumnos desde plantilla Excel, criterios de evaluación (con peso), forma de calcular la nota final y la del boletín, tema claro/oscuro.
+2. **Pruebas** – crear exámenes/trabajos: preguntas, puntos, nota máxima (sobre 10, 20…) y criterios que evalúa cada pregunta.
 3. **Calificar** – meter notas por pregunta o una nota global del examen.
 4. **Resultados** – nota por criterio, por evaluación y final; ficha de cada alumno; exportar a Excel.
 
@@ -12,11 +12,23 @@ App web instalable (PWA) para evaluar por criterios (LOMLOE) en Francés:
 Las notas se guardan **solo en el dispositivo** (localStorage del navegador). No se envía nada a ningún servidor.
 Para pasar datos entre ordenador y móvil, o como copia de seguridad: *Ajustes → Guardar copia / Cargar copia* (archivo `.json`).
 
+## Criterios de evaluación
+
+Vienen incluidos los criterios oficiales de **Segunda Lengua Extranjera: Francés** del currículo de ESO de Aragón
+(Orden ECD/1172/2022, anexo II, documento [02.32] de educa.aragon.es), en `js/curriculo.js`:
+
+- **1º y 2º ESO**: 15 criterios.
+- **3º y 4º ESO**: 16 criterios.
+
+Cada grupo usa el conjunto de su ciclo (se deduce del nombre del grupo: «4º A» → 3º y 4º ESO; se puede cambiar).
+Una prueba solo puede asignarse a grupos del mismo ciclo. Los textos se pueden concretar en *Ajustes*
+y restaurar los oficiales en cualquier momento. Para añadir otra materia o etapa, se añade un bloque a `js/curriculo.js`.
+
 ## Cómo se calcula
 
 - **Nota de una prueba en un criterio** = puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10.
   Si el alumno tiene alguna nota en la prueba, las preguntas en blanco cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.
-  En modo *nota global*, la nota (sobre 10) se aplica a todos los criterios de la prueba.
+  En modo *nota global*, la nota (sobre la escala de la prueba: 10, 20…) se pasa a /10 y se aplica a todos los criterios de la prueba.
 - **Criterio en una evaluación** = media (ponderada por el peso de la prueba) de sus notas en las pruebas de esa evaluación.
 - **Nota de la evaluación** = media ponderada (peso del criterio) de los criterios evaluados.
 - **Final** = media ponderada de las evaluaciones, o *evaluación continua* (todos los criterios del curso).
