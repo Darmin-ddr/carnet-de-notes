@@ -223,9 +223,6 @@ td.dim { color: var(--ink-3); }
 
 /* ---------- Criterios ---------- */
 .chip.missing { background: var(--rouge-soft); border-color: var(--rouge); color: var(--rouge); text-decoration: line-through; }
-.critdesc { list-style: none; margin: 8px 0 0; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: .8rem; color: var(--ink-2); }
-.critdesc li + li { margin-top: 4px; }
-.critdesc b { color: var(--bleu); margin-right: 4px; }
 .ctable tr.comp-row td { background: var(--bleu-soft); border-radius: 6px; padding: 8px; font-size: .85rem; }
 .ctable tr.comp-row td .muted { display: block; margin-top: 2px; font-weight: 400; }
 .ctable td.desc textarea { min-height: 52px; font-size: .85rem; line-height: 1.35; padding: 6px 8px; }
@@ -303,3 +300,22 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   .subtabs button { flex: 1 1 auto; padding: 0 10px; }
   .layout-2 > section { scroll-margin-top: 110px; }
 }
+
+/* ---------- Popover de criterios ---------- */
+.pillgroup { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; vertical-align: middle; }
+.infobtn { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--bleu); background: var(--field); color: var(--bleu); font: italic 700 .8rem/1 Georgia, 'Times New Roman', serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.infobtn:hover, .infobtn[aria-expanded="true"] { background: var(--bleu); color: var(--on-accent); }
+@media (pointer: coarse) { .infobtn { width: 30px; height: 30px; font-size: .95rem; } }
+.popover { position: fixed; z-index: 45; width: min(540px, calc(100vw - 16px)); max-height: 560px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .22); }
+.popover[hidden] { display: none; }
+.popover.sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: 100%; max-height: 75vh !important; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.pop-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 12px 12px 8px 16px; border-bottom: 1px solid var(--line); }
+.pop-head b { display: block; }
+.pop-body { overflow: auto; padding: 10px 16px 14px; }
+.pop-body h4 { font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); margin: 12px 0 6px; }
+.pop-body h4:first-of-type { margin-top: 4px; }
+.pop-body ul { list-style: none; margin: 0; padding: 0; }
+.pop-body li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: .85rem; line-height: 1.4; color: var(--ink-2); }
+.pop-body li b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pop-body li.used { background: var(--bleu-soft); }
+.pop-body li.used b { color: var(--bleu); }

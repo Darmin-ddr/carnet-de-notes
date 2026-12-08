@@ -299,6 +299,7 @@
    * Render principal
    * ========================================================= */
   function render() {
+    closePopover();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const app = $('#app');
     const views = { pruebas: viewPruebas, calificar: viewCalificar, resultados: viewResultados, config: viewConfig };
@@ -416,8 +417,7 @@
           ${marco ? `<div class="chips">
             ${Object.entries(groups).map(([n, g]) => `<div class="grp" title="CE${esc(n)} ${esc(compName(marco, n))}">${g.map((c) => `<button class="chip ${(q.criterios || []).includes(c.code) ? 'on' : ''}" title="${esc(c.code + ' · ' + (c.desc || ''))}" data-act="togQC" data-id="${q.id}" data-code="${esc(c.code)}">${esc(c.code)}</button>`).join('')}</div>`).join('')}
             ${(q.criterios || []).filter((c) => !known.has(c)).map((c) => `<button class="chip missing" title="Este criterio no existe en ${esc(marco.nombre)}. Pulsa para quitarlo." data-act="togQC" data-id="${q.id}" data-code="${esc(c)}">${esc(c)} ✕</button>`).join('')}
-          </div>
-          ${(q.criterios || []).filter((c) => known.has(c)).length ? `<ul class="critdesc">${(q.criterios || []).filter((c) => known.has(c)).map((c) => `<li><b>${esc(c)}</b> ${esc(critByCode(marco, c).desc || '')}</li>`).join('')}</ul>` : ''}` : ''}
+          </div>` : ''}
         </td>
       </tr>`).join('');
 
@@ -438,7 +438,7 @@
         <label class="field" title="Cuánto pesa esta prueba frente a otras que evalúan los mismos criterios">Peso<input type="text" inputmode="decimal" value="${fmtIn(p.peso)}" data-ch="pPeso"></label>
       </div>
       <div>
-        <div class="field" style="margin-bottom:6px">Grupos que la hacen ${marco ? `<span class="pill grey">${esc(marco.nombre)}</span>` : ''}</div>
+        <div class="field" style="margin-bottom:6px">Grupos que la hacen ${marco ? `<span class="pillgroup"><span class="pill grey">${esc(marco.nombre)}</span><button type="button" class="infobtn" data-act="critInfo" data-m="${esc(marco.id)}" data-p="${p.id}" aria-haspopup="dialog" aria-expanded="false" title="Ver los criterios de evaluación">i</button></span>` : ''}</div>
         ${(() => {
           // Con un ciclo ya elegido, solo se muestran sus grupos (los demás no se pueden mezclar)
           const lista = [...S.grupos].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true }));
@@ -959,6 +959,8 @@
     resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); render(); },
     ficha: (d) => showFicha(d.id),
     closeModal: () => closeModal(),
+    closePopover: () => closePopover(true),
+    critInfo: (d, el) => { const m = marcoById(d.m); if (m) openPopover(el, critInfoHtml(m, pruebaById(d.p))); },
     print: () => window.print(),
     exportXlsx: () => exportXlsx(),
     openImport: () => openImport(),
@@ -1342,6 +1344,66 @@
   }
 
   /* =========================================================
+   * Popover (información de criterios)
+   * ========================================================= */
+  let popAnchor = null;
+
+  function openPopover(anchor, html) {
+    const pop = $('#popover');
+    if (popAnchor === anchor && !pop.hidden) return closePopover(); // segundo clic: cerrar
+    closePopover();
+    pop.innerHTML = html;
+    pop.hidden = false;
+    popAnchor = anchor;
+    anchor.setAttribute('aria-expanded', 'true');
+    positionPopover();
+    pop.querySelector('.pop-close')?.focus({ preventScroll: true });
+  }
+  function positionPopover() {
+    const pop = $('#popover');
+    if (pop.hidden || !popAnchor) return;
+    const r = popAnchor.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    if (vw <= 560) { // en móvil: hoja anclada abajo
+      pop.classList.add('sheet');
+      pop.style.left = pop.style.top = '';
+      return;
+    }
+    pop.classList.remove('sheet');
+    const w = pop.offsetWidth;
+    const left = Math.max(8, Math.min(r.left, vw - w - 8));
+    const below = vh - r.bottom - 12;
+    pop.style.maxHeight = Math.max(240, Math.min(560, below > 300 ? below : vh - 120)) + 'px';
+    const top = below > 300 ? r.bottom + 6 : Math.max(8, (vh - pop.offsetHeight) / 2);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+  function closePopover(restoreFocus) {
+    const pop = $('#popover');
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    pop.innerHTML = '';
+    if (popAnchor) { popAnchor.setAttribute('aria-expanded', 'false'); if (restoreFocus && document.contains(popAnchor)) popAnchor.focus({ preventScroll: true }); }
+    popAnchor = null;
+  }
+
+  function critInfoHtml(m, p) {
+    const usados = new Set(p ? pruebaCrits(p) : []);
+    const porComp = {};
+    sortedCrits(m).forEach((c) => (porComp[compOf(c.code)] = porComp[compOf(c.code)] || []).push(c));
+    return `<div class="pop-head">
+        <div><b>Criterios de evaluación</b><span class="muted small">${esc(m.nombre)}${m.region ? ' · ' + esc(m.region) : ''}</span></div>
+        <button type="button" class="btn icon ghost pop-close" data-act="closePopover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="pop-body">
+        ${usados.size ? `<p class="small muted" style="margin:0 0 8px">Marcados: los que evalúa esta prueba.</p>` : ''}
+        ${Object.entries(porComp).map(([n, cs]) => `
+          <h4>CE${esc(n)}${compName(m, n) ? ' · ' + esc(compName(m, n)) : ''}</h4>
+          <ul>${cs.map((c) => `<li class="${usados.has(c.code) ? 'used' : ''}"><b>${esc(c.code)}</b><span>${esc(c.desc || 'Sin descripción')}</span></li>`).join('')}</ul>`).join('')}
+      </div>`;
+  }
+
+  /* =========================================================
    * Modal
    * ========================================================= */
   function openModal(html) {
@@ -1396,7 +1458,9 @@
     const tab = e.target.closest('#tabs button');
     if (tab) return go(tab.dataset.tab);
     const el = e.target.closest('[data-act]');
-    if (el && actions[el.dataset.act]) { e.preventDefault(); actions[el.dataset.act](el.dataset); return; }
+    // Cerrar el popover al pulsar fuera de él
+    if (popAnchor && !e.target.closest('#popover') && e.target.closest('[data-act]') !== popAnchor) closePopover();
+    if (el && actions[el.dataset.act]) { e.preventDefault(); actions[el.dataset.act](el.dataset, el); return; }
     if (e.target.id === 'modal') closeModal();
   });
   document.addEventListener('change', (e) => {
@@ -1413,10 +1477,13 @@
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && popAnchor) return closePopover(true);
     if (e.key === 'Escape' && !$('#modal').hidden) return closeModal();
     gridKey(e);
   });
   document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
+  window.addEventListener('resize', positionPopover);
+  window.addEventListener('scroll', () => { if (popAnchor && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
   document.addEventListener('focusin', (e) => {
     if (e.target.matches('#calgrid input')) e.target.select();
   });
