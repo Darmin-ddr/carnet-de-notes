@@ -512,8 +512,9 @@
    * Comprobaciones de una prueba antes de calificar
    * ========================================================= */
   const n2 = (x) => fmt(x, Math.abs(x % 1) > 1e-9 ? 2 : 0);
-  const sumaDescuadrada = (p) => p.modo !== 'global' && p.preguntas.length > 0 && Math.abs(pruebaMax(p) - (Number(p.sobre) || 10)) > 1e-6;
-  const firmaSuma = (p) => `${pruebaMax(p)}/${Number(p.sobre) || 10}`;
+  // Se compara con 2 decimales, los mismos que se muestran: 3 preguntas de 3,333 «suman 10»
+  const sumaDescuadrada = (p) => p.modo !== 'global' && p.preguntas.length > 0 && round2(pruebaMax(p)) !== round2(Number(p.sobre) || 10);
+  const firmaSuma = (p) => `${round2(pruebaMax(p))}/${round2(Number(p.sobre) || 10)}`;
 
   // Lista de avisos: { id, texto, arreglo? (acción + etiqueta) }
   function avisosPrueba(p) {
@@ -534,9 +535,11 @@
     return `<div class="avisos">${avisos.map((a) => `<div class="aviso"><span class="aviso-ico" aria-hidden="true">!</span><div>${a.texto}</div>${conArreglo && a.arreglo ? `<button class="btn sm" data-act="${a.arreglo.act}" data-id="${p.id}">${a.arreglo.label}</button>` : ''}</div>`).join('')}</div>`;
   }
 
-  // Al pulsar «Calificar»: si hay avisos (y no se aceptaron ya), preguntar antes
+  // Al pulsar «Calificar»: si hay avisos (y no se aceptaron ya), preguntar antes.
+  // Las preguntas sin criterio solo se avisan en el editor: a veces son a propósito
+  // (p. ej. puntos de presentación) y no deben frenar cada vez.
   function preCalificar(p) {
-    const avisos = avisosPrueba(p).filter((a) => !(a.id === 'suma' && p.sumaAceptada === firmaSuma(p)));
+    const avisos = avisosPrueba(p).filter((a) => a.id !== 'criterios' && !(a.id === 'suma' && p.sumaAceptada === firmaSuma(p)));
     if (!avisos.length) { ui.calPruebaId = p.id; return go('calificar'); }
     const suma = avisos.find((a) => a.id === 'suma');
     openModal(`<header><h2>Antes de calificar</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
@@ -552,7 +555,7 @@
   function ajustarSobre(p) {
     const max = pruebaMax(p);
     if (!(max > 0)) return;
-    const old = Number(p.sobre) || 10, nuevo = Math.round(max * 100) / 100;
+    const old = Number(p.sobre) || 10, nuevo = round2(max);
     // Si hay notas globales puestas (de usar antes ese modo), pasarlas a la nueva escala
     Object.values(p.notas).forEach((n) => { if (n.g != null) n.g = Math.round((n.g * nuevo / old) * 100) / 100; });
     p.sobre = nuevo;
@@ -1087,7 +1090,7 @@
     dupPrueba: (d) => {
       const p = pruebaById(d.id);
       const c = JSON.parse(JSON.stringify(p));
-      c.id = uid(); c.nombre = (p.nombre || 'Prueba') + ' (copia)'; c.notas = {};
+      c.id = uid(); c.nombre = (p.nombre || 'Prueba') + ' (copia)'; c.notas = {}; delete c.sumaAceptada;
       const map = {};
       c.preguntas.forEach((q) => { const nid = uid(); map[q.id] = nid; q.id = nid; });
       S.pruebas.push(c); ui.pruebaId = c.id; save(); render();

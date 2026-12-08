@@ -5,6 +5,13 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.7.1 — 2026-12-08
+
+- Los puntos se comparan con **2 decimales**: tres preguntas de 3,333 ya cuentan como una prueba sobre 10, sin aviso.
+- Las **preguntas sin criterio** se avisan solo en la prueba, no cada vez que se pulsa *Calificar* (a veces son a propósito, como unos puntos de presentación).
+- El icono de aviso se lee mejor en **modo oscuro**.
+- Al **duplicar** una prueba, la copia vuelve a avisar si sus puntos no cuadran.
+
 ## 1.7.0 — 2026-12-08
 
 - **Comprobación de los puntos**: si las preguntas no suman la nota sobre la que se califica la prueba (por ejemplo, 9 puntos en una prueba sobre 10), aparece un aviso con un botón para ajustarlo.
