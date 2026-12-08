@@ -779,7 +779,7 @@
     }).join('');
     const enUso = S.grupos.filter((g) => g.marcoId === cm.id);
 
-    return `<div class="card narrow">
+    return `<div class="card">
       <p class="small muted" style="margin-top:0">Cada grupo usa los criterios de su ciclo. Los oficiales son los del currículo de Aragón (Orden ECD/1172/2022); puedes concretar su redacción como en tu programación. El <b>peso</b> indica cuánto cuenta cada criterio en la nota de la evaluación (todos 1 = media simple).</p>
       <div class="toolbar">
         <div class="seg wrap">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
