@@ -22,11 +22,11 @@
       <div class="brand">
         <img src="icons/icon.svg" alt="" width="32" height="32">
         <div>
-          <h1>Carnet de notes</h1>
+          <h1>Carnet de notes <button class="verbtn" id="ver-btn" type="button" data-act="novedades" title="Ver las novedades" hidden></button></h1>
           <p class="sub" id="backup-badge"></p>
         </div>
       </div>
-      <button class="btn primary sm installbtn" id="install-btn" type="button" data-act="instalar" title="Instalar como aplicación: icono propio, funciona sin conexión y protege los datos" hidden>Instalar</button>
+      <button class="btn primary sm installbtn" id="install-btn" type="button" data-act="instalar" title="Instalar como aplicación: icono propio, funciona sin conexión y protege los datos" aria-label="Instalar como aplicación" hidden><span class="ico" aria-hidden="true">⤓</span><span class="txt">Instalar</span></button>
       <button class="themebtn lockbtn" id="lock-btn" type="button" data-act="bloquear" title="Bloquear (pedirá la contraseña)" aria-label="Bloquear" hidden>🔒</button>
       <button class="themebtn" id="theme-btn" type="button" aria-label="Cambiar tema">◐</button>
       <nav class="tabs" id="tabs">

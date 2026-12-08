@@ -28,7 +28,7 @@ jobs:
         run: |
           BUILD="$(git rev-parse --short HEAD)"
           mkdir _site
-          cp -r index.html sw.js manifest.webmanifest css js icons _site/
+          cp -r index.html sw.js manifest.webmanifest CHANGELOG.md css js icons _site/
           sed -i "s/__BUILD__/${BUILD}/g" _site/index.html _site/sw.js _site/js/version.js
           # Comprobar que se han marcado los tres archivos (app.js y pwa.js mencionan
           # __BUILD__ a propósito, para reconocer las copias locales: no se tocan)

@@ -908,7 +908,7 @@
           <button class="btn danger" data-act="reset">Borrar todo</button>
         </div>
       </div>
-      <p class="small muted">Carnet de notes · versión ${esc(window.APP_VERSION || '')}${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
+      <p class="small muted">Carnet de notes · <button class="linkbtn" data-act="novedades">versión ${esc(window.APP_VERSION || '')}</button>${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
     </div>`;
   }
 
@@ -1068,6 +1068,7 @@
     closeModal: () => closeModal(),
     closePopover: () => closePopover(true),
     instalar: () => instalar(),
+    novedades: () => abrirNovedades(),
     critInfo: (d, el) => { const m = marcoById(d.m); if (m) openPopover(el, critInfoHtml(m, pruebaById(d.p))); },
     print: () => window.print(),
     exportXlsx: () => exportXlsx(),
@@ -1735,6 +1736,85 @@
   }
 
   /* =========================================================
+   * Versión y novedades (CHANGELOG.md)
+   * ========================================================= */
+  const VISTA_KEY = 'carnet-de-notes:version-vista';
+  let changelog = null;
+
+  // Convierte CHANGELOG.md en [{ version, fecha, items: [html] }]
+  function parseChangelog(md) {
+    const out = [];
+    let cur = null;
+    md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).forEach((line) => {
+      const h = /^##\s+(\S+)\s*(?:[—–-]\s*(.+))?$/.exec(line.trim());
+      if (h) { cur = { version: h[1], fecha: (h[2] || '').trim(), items: [] }; out.push(cur); return; }
+      const li = /^\s*[-*]\s+(.*)$/.exec(line);
+      if (li && cur) { cur.items.push(inlineMd(li[1])); return; }
+      if (cur && cur.items.length && /^\s{2,}\S/.test(line)) cur.items[cur.items.length - 1] += ' ' + inlineMd(line.trim());
+    });
+    return out;
+  }
+  function inlineMd(t) {
+    return esc(t)
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/\*(.+?)\*/g, '<i>$1</i>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+  function fechaLarga(f) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f);
+    if (!d) return f;
+    return new Date(+d[1], +d[2] - 1, +d[3]).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  async function cargarChangelog() {
+    if (changelog) return changelog;
+    const res = await fetch('CHANGELOG.md?v=' + encodeURIComponent(self.APP_BUILD || ''), { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    changelog = parseChangelog(await res.text());
+    return changelog;
+  }
+
+  async function abrirNovedades() {
+    openModal(`<header><h2>Novedades</h2><button class="btn ghost" data-act="closeModal">✕</button></header><p class="small muted">Cargando…</p>`);
+    marcarVista();
+    let lista;
+    try { lista = await cargarChangelog(); } catch (e) {
+      return openModal(`<header><h2>Novedades</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+        <p class="small">No se han podido cargar las novedades${navigator.onLine ? '' : ' (sin conexión)'}.</p>`);
+    }
+    const actual = window.APP_VERSION;
+    openModal(`<header><div><h2>Novedades</h2><span class="muted small">Estás usando la versión ${esc(actual)}${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ' · publicación ' + esc(self.APP_BUILD) : ''}</span></div>
+        <button class="btn ghost" data-act="closeModal">✕</button></header>
+      <div class="novedades">${lista.map((v, i) => `
+        <section class="${v.version === actual ? 'actual' : ''}">
+          <h3>Versión ${esc(v.version)} ${v.version === actual ? '<span class="pill">la tuya</span>' : ''}<small>${esc(fechaLarga(v.fecha))}</small></h3>
+          <ul>${v.items.map((it) => `<li>${it}</li>`).join('')}</ul>
+        </section>`).join('')}</div>`);
+  }
+
+  function marcarVista() {
+    try { localStorage.setItem(VISTA_KEY, window.APP_VERSION || ''); } catch (e) { /* nada */ }
+    $('#ver-btn')?.classList.remove('nuevo');
+  }
+
+  // Marcador de versión en la cabecera; punto y aviso si hay novedades sin ver
+  function initVersion() {
+    const b = $('#ver-btn');
+    if (!b || !window.APP_VERSION) return;
+    b.textContent = 'v' + window.APP_VERSION;
+    b.hidden = false;
+    let vista = null;
+    try { vista = localStorage.getItem(VISTA_KEY); } catch (e) { /* nada */ }
+    if (!vista) { marcarVista(); return; } // primera vez: nada que anunciar
+    if (vista !== window.APP_VERSION) {
+      b.classList.add('nuevo');
+      b.title = 'Hay novedades: pulsa para verlas';
+      setTimeout(() => toast('Novedades de la versión ' + window.APP_VERSION + ': pulsa «v' + window.APP_VERSION + '» arriba'), 900);
+    }
+  }
+
+  /* =========================================================
    * Instalación
    * ========================================================= */
   function updateInstallBtn() {
@@ -1899,6 +1979,7 @@
   // Arranque: con contraseña, pantalla de desbloqueo; sin ella, directamente
   if (!sobreGuardado()) S = load() || defaultState();
   render();
+  initVersion();
 
   // Exponer para pruebas/depuración
   window.Carnet = {

@@ -1,0 +1,63 @@
+# Novedades
+
+Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su ventana de **Novedades** (pulsando el número de versión, junto al título).
+
+<!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
+     Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
+
+## 1.6.0 — 2026-12-08
+
+- **Marcador de versión** junto al título. Al pulsarlo se abren estas novedades.
+- Después de una actualización, el marcador lleva un punto y aparece un aviso hasta que se leen las novedades.
+
+## 1.5.0 — 2026-12-08
+
+- **Contraseña opcional** (*Ajustes → Contraseña*): cifra los datos del dispositivo y las copias de seguridad. Se pide al abrir la app y tras un rato sin usarla (15 minutos por defecto, se puede cambiar).
+- Botón 🔒 para **bloquear** la app al momento.
+- Las copias de seguridad van **cifradas**; al cargar una, se pide su contraseña. Si hace falta, se puede guardar también una copia sin cifrar.
+- Aviso de que el **Excel exportado no va cifrado**.
+- Al crear una prueba ya **no se marca ningún grupo**. Los grupos aparecen **clasificados por ciclo** y, al elegir uno, los de otro ciclo se quedan en gris.
+
+## 1.4.0 — 2026-12-08
+
+- Botón **Instalar** en la cabecera mientras la app no está instalada. En iPhone y iPad muestra los pasos para añadirla a la pantalla de inicio.
+- En *Ajustes → Datos y copias*: si la app está instalada y si el navegador protege sus datos.
+
+## 1.3.0 — 2026-12-08
+
+- **Publicada** en https://darmin-ddr.github.io/carnet-de-notes/
+- **Se actualiza sola**: cada publicación renueva la copia guardada, y si la app estaba abierta se recarga al volver a ella (con aviso «App actualizada»).
+- En *Ajustes* se ve la versión y la publicación.
+
+## 1.2.2 — 2026-12-08
+
+- En el ordenador el contenido **aprovecha mejor el ancho** de la pantalla.
+- El botón de tema pasa a la derecha de las pestañas.
+
+## 1.2.1 — 2026-12-08
+
+- Al marcar criterios en una pregunta ya no aparecen sus textos debajo (llenaban la pantalla). Para consultarlos, botón **ⓘ** junto al ciclo, con los criterios de la prueba resaltados.
+
+## 1.2.0 — 2026-12-08
+
+- **Ajustes en pestañas**: Grupos y alumnos, Criterios, Cálculo de notas, Datos y copias, y Apariencia.
+- Grupos como lista (separada por ciclo) con el detalle al lado.
+- Explicación de cómo se calculan las notas.
+
+## 1.1.1 — 2026-12-08
+
+- Botones, campos y desplegables con el **mismo tamaño** (más grandes en pantallas táctiles).
+- En Resultados y Calificar, el grupo se elige en un **desplegable**, ordenado por ciclo; las evaluaciones quedan siempre debajo.
+
+## 1.1.0 — 2026-12-08
+
+- **Criterios oficiales de Aragón** para Francés de ESO: 1º y 2º (15 criterios) y 3º y 4º (16 criterios). Cada grupo usa los de su ciclo.
+- Cada prueba elige **sobre cuánto se califica** (10, 20, 100…).
+- **Modo oscuro**: automático, claro u oscuro.
+
+## 1.0.0 — 2026-12-08
+
+- Primera versión: diseñar pruebas con preguntas y criterios, calificar por pregunta o con nota global, y ver la nota de cada criterio, de cada evaluación y la final.
+- Ficha de cada alumno.
+- Importar alumnos desde una plantilla Excel y exportar las notas a Excel.
+- Copias de seguridad, funcionamiento sin conexión e instalación como app.

@@ -370,3 +370,31 @@ form.stack .field { max-width: 380px; }
 .gblock-h { font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 700; margin-bottom: 4px; }
 .gblock.off { opacity: .45; }
 .gblock.off label { cursor: not-allowed; }
+
+/* ---------- Versión y novedades ---------- */
+.verbtn { position: relative; vertical-align: middle; margin-left: 4px; border: 1px solid var(--line); background: var(--field); color: var(--ink-3); border-radius: 999px; padding: 1px 8px; font-size: .68rem; font-weight: 700; letter-spacing: .2px; cursor: pointer; line-height: 1.5; }
+.verbtn:hover { color: var(--bleu); border-color: var(--bleu-2); }
+.verbtn.nuevo { color: var(--bleu); border-color: var(--bleu-2); }
+.verbtn.nuevo::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--rouge); border: 2px solid var(--card); }
+.novedades { max-height: 65vh; overflow: auto; margin-top: 8px; }
+.novedades section { padding: 10px 12px; border-radius: 10px; }
+.novedades section + section { margin-top: 4px; }
+.novedades section.actual { background: var(--bleu-soft); }
+.novedades h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; font-size: 1rem; }
+.novedades h3 small { margin-left: auto; font-weight: 500; color: var(--ink-3); font-size: .78rem; }
+.novedades ul { margin: 6px 0 0; padding-left: 20px; font-size: .9rem; color: var(--ink-2); line-height: 1.45; }
+.novedades li + li { margin-top: 4px; }
+.novedades a { color: var(--bleu); }
+
+/* Cabecera en móvil: una sola fila con marca, versión e iconos */
+.installbtn .ico { display: none; }
+@media (max-width: 560px) {
+  .top-inner { gap: 8px; flex-wrap: wrap; }
+  .brand { min-width: 0; flex: 1 1 0; gap: 8px; }
+  .brand > div { min-width: 0; }
+  .brand h1 { font-size: 1.02rem; white-space: nowrap; }
+  .brand .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .installbtn { width: var(--ctl); padding: 0; }
+  .installbtn .ico { display: inline; font-size: 1.15rem; }
+  .installbtn .txt { display: none; }
+}

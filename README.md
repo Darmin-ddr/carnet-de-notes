@@ -31,6 +31,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Copia de seguridad** en un archivo, que sirve también para pasar los datos del ordenador al móvil.
 - **Se instala como una app** (botón *Instalar*) y **funciona sin conexión**; se actualiza sola cuando hay una versión nueva.
 - **Modo claro y oscuro**, automático o a elegir.
+- **Novedades** de cada versión, pulsando el número de versión junto al título ([historial completo](CHANGELOG.md)).
 - **Datos de ejemplo** para probarla sin tocar nada tuyo.
 
 ## Tus datos
@@ -79,6 +80,7 @@ Es una web estática, sin compilación ni dependencias: HTML, CSS y JavaScript t
 | `js/tema.js` | Modo claro / oscuro. |
 | `js/pwa.js` | Registro del service worker y detección de versiones nuevas. |
 | `js/version.js` | Versión de la app y marca de publicación. |
+| `CHANGELOG.md` | Historial de versiones; la app lo muestra en *Novedades*. |
 | `sw.js` | Service worker: funcionamiento sin conexión. |
 
 ### Probar en local
@@ -101,6 +103,12 @@ Cada `git push` a `main` publica la app en GitHub Pages con el workflow [`.githu
 
 Además, la app carga siempre *primero de la red* (si no responde en 3 s, usa la copia guardada), como Capitalia y By Heart.
 
-Conviene subir el número de versión en `js/version.js` cuando haya cambios importantes (es el que se ve en *Ajustes*), pero la renovación de la caché no depende de ello. Si se añade un archivo nuevo, hay que añadirlo a `ASSETS` en `sw.js` y a la copia del workflow.
+**Versión y novedades.** El número de versión de `js/version.js` aparece junto al título de la app; al pulsarlo se abren las novedades, que la app lee de [`CHANGELOG.md`](CHANGELOG.md). Para una versión nueva:
+
+1. Añade arriba en `CHANGELOG.md` un bloque `## X.Y.Z — AAAA-MM-DD` con la lista de cambios (en lenguaje para quien usa la app).
+2. Pon el mismo número en `js/version.js`.
+3. `git push`. Tras actualizarse, la app marca el número con un punto y avisa de que hay novedades.
+
+La renovación de la caché no depende del número de versión: se hace sola en cada publicación. Si se añade un archivo nuevo, hay que añadirlo a `ASSETS` en `sw.js` y a la copia del workflow.
 
 **Mismo dominio que otras apps.** Todas las apps de la cuenta comparten `darmin-ddr.github.io` y, por tanto, almacenamiento: las claves de `localStorage` llevan el prefijo `carnet-de-notes:` y las cachés `carnet-`.
