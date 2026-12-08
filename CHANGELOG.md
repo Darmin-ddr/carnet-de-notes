@@ -5,6 +5,10 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.8.1 — 2026-12-08
+
+- El **Excel exportado** también lleva **todos los criterios** de la materia, como Resultados. Donde no hay nota pone «–».
+
 ## 1.8.0 — 2026-12-08
 
 - En **Resultados** salen siempre **todos los criterios** de la materia. Los que aún no aparecen en ninguna prueba se ven atenuados y con «–», como recordatorio.

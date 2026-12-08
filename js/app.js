@@ -1585,25 +1585,26 @@
     if (CLAVE && !confirm('El archivo Excel NO va cifrado: cualquiera que lo tenga podrá leer las notas. ¿Exportar igualmente?')) return;
     const sheets = [];
     const r2 = round2;
+    // Como en Resultados: todos los criterios de la materia; sin nota, «–»
+    const critCelda = (r, c) => { const v = r.crits[c]?.nota; return v == null ? '–' : r2(v); };
     S.grupos.forEach((g) => {
+      const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code);
       EVALS.forEach((e) => {
         const res = g.alumnos.map((a) => ({ a, r: evalResult(a.id, g.id, e) }));
-        const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
-        if (!codes.length) return;
+        if (!codes.some((c) => res.some((x) => x.r.crits[c]))) return;
         sheets.push({
           name: `${g.nombre} ${EVAL_SHORT[e]}`,
           widths: [28, ...codes.map(() => 7), 8, 9],
           rows: [['Alumno/a', ...codes, 'Nota', 'Boletín'],
-            ...res.map(({ a, r }) => [a.nombre, ...codes.map((c) => r2(r.crits[c]?.nota)), r2(r.nota), boletin(r.nota)])]
+            ...res.map(({ a, r }) => [a.nombre, ...codes.map((c) => critCelda(r, c)), r2(r.nota), boletin(r.nota)])]
         });
       });
       const res = g.alumnos.map((a) => ({ a, r: finalResult(a.id, g.id) }));
-      const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
       sheets.push({
         name: `${g.nombre} Final`,
         widths: [28, 8, 8, 8, ...codes.map(() => 7), 8, 9],
         rows: [['Alumno/a', '1ª Ev', '2ª Ev', '3ª Ev', ...codes, 'Final', 'Boletín'],
-          ...res.map(({ a, r }) => [a.nombre, ...EVALS.map((e) => r2(r.evs[e].nota)), ...codes.map((c) => r2(r.crits[c]?.nota)), r2(r.nota), boletin(r.nota)])]
+          ...res.map(({ a, r }) => [a.nombre, ...EVALS.map((e) => r2(r.evs[e].nota)), ...codes.map((c) => critCelda(r, c)), r2(r.nota), boletin(r.nota)])]
       });
     });
     // Hoja con las notas brutas de cada prueba
