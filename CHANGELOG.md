@@ -5,6 +5,10 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.6.1 — 2026-12-08
+
+- Los **desplegables** (prueba, grupo, evaluación…) ya no cortan el texto, y tienen la misma flecha en todos los navegadores y en modo oscuro.
+
 ## 1.6.0 — 2026-12-08
 
 - **Marcador de versión** junto al título. Al pulsarlo se abren estas novedades.

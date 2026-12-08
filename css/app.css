@@ -398,3 +398,32 @@ form.stack .field { max-width: 380px; }
   .installbtn .ico { display: inline; font-size: 1.15rem; }
   .installbtn .txt { display: none; }
 }
+
+/* ---------- Desplegables y campos: altura fija sin recortar el texto ----------
+   (va al final para ganar a la regla genérica de relleno 8px 10px) */
+input[type=text], input[type=number], input[type=date], input[type=password], input:not([type]), select {
+  height: var(--ctl);
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: calc(var(--ctl) - 2px);
+}
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-left: 10px;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23555b6e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 12px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+:root[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23b4b9c8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+select option, select optgroup { background: var(--card); color: var(--ink); }
+/* En la tabla de notas las casillas son más bajas que el resto de campos */
+table.grid td.in input { line-height: normal; }
