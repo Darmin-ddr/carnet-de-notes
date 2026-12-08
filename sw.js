@@ -18,6 +18,7 @@ const ASSETS = [
   'css/app.css',
   'js/version.js',
   'js/curriculo.js',
+  'js/cifrado.js',
   'js/tema.js',
   'js/xlsx.js',
   'js/app.js',

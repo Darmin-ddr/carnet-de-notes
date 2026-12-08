@@ -47,6 +47,9 @@
       const m = /APP_BUILD\s*=\s*'([^']+)'/.exec(txt);
       const v = /APP_VERSION\s*=\s*'([^']+)'/.exec(txt);
       if (!m || m[1] === BUILD || m[1] === '__BUILD__') return;
+      // Con contraseña y la app abierta, no recargar: obligaría a escribirla otra vez.
+      // La versión nueva llegará la próxima vez que se abra (o tras el bloqueo automático).
+      if (window.Carnet && window.Carnet.protegidaYAbierta && window.Carnet.protegidaYAbierta()) return;
       // No recargar si se está escribiendo algo en este momento
       const a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && document.visibilityState === 'visible' && document.hasFocus()) return;

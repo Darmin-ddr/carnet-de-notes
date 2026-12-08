@@ -345,3 +345,28 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 @media (max-width: 560px) { .installbtn { order: 1; margin-bottom: 0; } }
 .kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); text-align: center; font-size: .85em; }
 .ok-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--vert); margin-right: 2px; vertical-align: middle; }
+
+/* ---------- Contraseña y bloqueo ---------- */
+.lockbtn { order: 2; margin-bottom: 6px; font-size: .95rem; }
+@media (max-width: 560px) { .lockbtn { order: 1; margin-bottom: 0; } }
+body.locked .tabs, body.locked #install-btn { display: none !important; }
+.lockwrap { display: flex; justify-content: center; padding: 6vh 0; }
+.lockcard { width: min(380px, 100%); text-align: center; padding: 28px 24px; }
+.lockcard h2 { margin: 10px 0 4px; color: var(--bleu); }
+.lockcard form { text-align: left; margin: 18px 0 10px; }
+.lockcard .btn.primary { width: 100%; }
+.linkbtn { border: 0; background: none; color: var(--bleu); cursor: pointer; text-decoration: underline; padding: 4px; }
+.error { color: var(--rouge); margin: 0; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; cursor: pointer; }
+label.check input { margin-top: 3px; }
+input[type=password] { height: var(--ctl); padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); min-width: 0; width: 100%; }
+input[type=password]:focus { outline: 2px solid var(--bleu-2); outline-offset: -1px; border-color: transparent; }
+form.stack .field { max-width: 380px; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.shake { animation: shake .35s; }
+
+/* ---------- Grupos de una prueba, por criterios ---------- */
+.gchecks { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.gblock-h { font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 700; margin-bottom: 4px; }
+.gblock.off { opacity: .45; }
+.gblock.off label { cursor: not-allowed; }

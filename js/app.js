@@ -25,7 +25,7 @@
     return {
       version: 2,
       curso: '',
-      settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, boletin: 'redondear' },
+      settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, boletin: 'redondear', autolock: 15 },
       marcos: marcosOficiales(),
       grupos: [],
       pruebas: [],
@@ -38,11 +38,23 @@
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return null;
-      return migrate(JSON.parse(raw));
+      const data = JSON.parse(raw);
+      if (Cifrado.esSobre(data)) return null; // cifrados: se abren en la pantalla de desbloqueo
+      return migrate(data);
     } catch (e) {
       console.error(e);
       return null;
     }
+  }
+
+  // Datos cifrados guardados en el dispositivo (o null si no hay contraseña)
+  function sobreGuardado() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      return Cifrado.esSobre(o) ? o : null;
+    } catch (e) { return null; }
   }
 
   function migrate(s) {
@@ -80,14 +92,30 @@
     return (marcos[marcos.length - 1] || {}).id || null;
   }
 
-  let S = load() || defaultState();
+  // S: datos en memoria (null mientras la app está bloqueada).
+  // CLAVE: clave de cifrado en memoria mientras está desbloqueada (null si no hay contraseña).
+  let S = null;
+  let CLAVE = null;
+  let claveGen = 0;            // cambia al activar, cambiar o quitar la contraseña
+  let escrituras = Promise.resolve();
 
   function save() {
+    if (!S) return;
     S.updated = Date.now();
-    try {
-      localStorage.setItem(KEY, JSON.stringify(S));
-    } catch (e) {
-      alert('No se han podido guardar los cambios en este dispositivo: ' + e.message);
+    const json = JSON.stringify(S);
+    if (CLAVE) {
+      // Guardado cifrado (asíncrono, en orden). Si la contraseña cambia mientras tanto, se descarta.
+      const clave = CLAVE, gen = claveGen;
+      escrituras = escrituras
+        .then(() => Cifrado.cifrar(clave, json))
+        .then((sobre) => { if (gen === claveGen) localStorage.setItem(KEY, JSON.stringify(sobre)); })
+        .catch((e) => alert('No se han podido guardar los cambios en este dispositivo: ' + e.message));
+    } else {
+      try {
+        localStorage.setItem(KEY, json);
+      } catch (e) {
+        alert('No se han podido guardar los cambios en este dispositivo: ' + e.message);
+      }
     }
     renderBackupBadge();
   }
@@ -300,6 +328,8 @@
    * ========================================================= */
   function render() {
     closePopover();
+    updateLockBtn();
+    if (!S) return renderLock();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const app = $('#app');
     const views = { pruebas: viewPruebas, calificar: viewCalificar, resultados: viewResultados, config: viewConfig };
@@ -318,6 +348,7 @@
   function renderBackupBadge() {
     const el = $('#backup-badge');
     if (!el) return;
+    if (!S) { el.textContent = 'Bloqueada'; el.className = 'sub'; return; }
     const hasData = S.pruebas.length || S.grupos.length;
     if (!hasData) { el.textContent = S.curso ? S.curso : 'Francés · evaluación por criterios'; el.className = 'sub'; return; }
     if (!S.lastBackup) { el.textContent = 'Sin copia de seguridad'; el.className = 'sub warn'; return; }
@@ -441,14 +472,20 @@
       <div>
         <div class="field" style="margin-bottom:6px">Grupos que la hacen ${marco ? `<span class="pillgroup"><span class="pill grey">${esc(marco.nombre)}</span><button type="button" class="infobtn" data-act="critInfo" data-m="${esc(marco.id)}" data-p="${p.id}" aria-haspopup="dialog" aria-expanded="false" title="Ver los criterios de evaluación">i</button></span>` : ''}</div>
         ${(() => {
-          // Con un ciclo ya elegido, solo se muestran sus grupos (los demás no se pueden mezclar)
-          const lista = [...S.grupos].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true }));
-          const visibles = marco ? lista.filter((g) => marcoDeGrupo(g).id === marco.id) : lista;
-          const ocultos = lista.length - visibles.length;
-          return `<div class="checks">${visibles.map((g) => `<label><input type="checkbox" ${p.grupos.includes(g.id) ? 'checked' : ''} data-ch="pGrupo" data-id="${g.id}"> ${esc(g.nombre)}</label>`).join('')}</div>
-            ${ocultos ? `<p class="small muted" style="margin-top:6px">${ocultos} grupo(s) de otro ciclo no se muestran: una prueba solo puede ser de un ciclo.</p>` : ''}`;
+          // Grupos clasificados por los criterios que les aplican. Con un ciclo elegido, los de
+          // otros criterios quedan en gris (visibles, para detectar grupos mal configurados).
+          const bloques = S.marcos.map((m) => ({
+            m, gs: S.grupos.filter((g) => marcoDeGrupo(g).id === m.id).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true }))
+          })).filter((b) => b.gs.length);
+          return `<div class="gchecks">${bloques.map((b) => {
+            const otro = marco && b.m.id !== marco.id;
+            return `<div class="gblock ${otro ? 'off' : ''}" title="${otro ? 'Usan otros criterios: no se pueden mezclar en la misma prueba' : ''}">
+              <div class="gblock-h">${esc(marcoCorto(b.m) || b.m.nombre)}</div>
+              <div class="checks">${b.gs.map((g) => `<label><input type="checkbox" ${p.grupos.includes(g.id) ? 'checked' : ''} ${otro ? 'disabled' : ''} data-ch="pGrupo" data-id="${g.id}"> ${esc(g.nombre)}</label>`).join('')}</div>
+            </div>`;
+          }).join('')}</div>`;
         })()}
-        ${marco ? '' : '<p class="hint" style="margin-top:8px">Marca al menos un grupo: los criterios disponibles dependen de su curso.</p>'}
+        ${marco ? '' : '<p class="hint" style="margin-top:8px">Marca los grupos que hacen la prueba. Los criterios disponibles dependen de su ciclo, y una prueba solo puede ser de un ciclo.</p>'}
       </div>
     </div>
 
@@ -696,12 +733,13 @@
     ['criterios', 'Criterios'],
     ['calculo', 'Cálculo de notas'],
     ['datos', 'Datos y copias'],
+    ['seguridad', 'Contraseña'],
     ['apariencia', 'Apariencia']
   ];
 
   function viewConfig() {
     if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'grupos';
-    const views = { grupos: cfgGrupos, criterios: cfgCriterios, calculo: cfgCalculo, datos: cfgDatos, apariencia: cfgApariencia };
+    const views = { grupos: cfgGrupos, criterios: cfgCriterios, calculo: cfgCalculo, datos: cfgDatos, seguridad: cfgSeguridad, apariencia: cfgApariencia };
     return `<nav class="subtabs" aria-label="Secciones de ajustes">${CFG_TABS.map(([k, t]) =>
       `<button class="${k === ui.cfgTab ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>
       ${views[ui.cfgTab]()}`;
@@ -849,9 +887,11 @@
         <p class="small muted">${last ? 'Última copia: ' + esc(last) : 'Todavía no has guardado ninguna copia.'}</p>
         <label class="field" style="max-width:420px">Nombre del curso (aparece en el nombre de los archivos)<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Francés 2026-27" data-ch="curso"></label>
         <div class="row" style="margin-top:10px">
-          <button class="btn primary" data-act="backup">Guardar copia</button>
+          <button class="btn primary" data-act="backup">${CLAVE ? 'Guardar copia cifrada' : 'Guardar copia'}</button>
           <label class="btn">Cargar copia<input type="file" accept=".json,application/json" data-ch="restore" hidden></label>
+          ${CLAVE ? '<button class="btn" data-act="backupPlano" title="Una copia que se puede abrir sin contraseña">Copia sin cifrar…</button>' : ''}
         </div>
+        ${CLAVE ? '<p class="small muted" style="margin-top:6px">Las copias van cifradas con tu contraseña: para cargarlas hará falta escribirla.</p>' : '<p class="small muted" style="margin-top:6px">Consejo: protege los datos con una contraseña en <i>Ajustes → Contraseña</i>.</p>'}
       </div>
       <hr class="sep">
       <div>
@@ -869,6 +909,62 @@
         </div>
       </div>
       <p class="small muted">Carnet de notes · versión ${esc(window.APP_VERSION || '')}${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
+    </div>`;
+  }
+
+  // ---- Contraseña ----
+  function cfgSeguridad() {
+    if (!Cifrado.disponible) {
+      return `<div class="card narrow"><h3>Contraseña</h3><p class="small">Este navegador no permite cifrar los datos (hace falta abrir la app desde <b>https</b>).</p></div>`;
+    }
+    const min = S.settings.autolock;
+    const opciones = [[5, '5 minutos'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [0, 'Nunca']];
+    if (!CLAVE) {
+      return `<div class="card narrow stack">
+        <div>
+          <h3>Proteger con contraseña</h3>
+          <p class="small">Con contraseña, los datos que se guardan en este dispositivo y las copias de seguridad van <b>cifrados</b>: sin la contraseña no se pueden leer. Al abrir la app, y tras un rato sin usarla, se pedirá la contraseña.</p>
+          <p class="small">Puede ser un <b>PIN de 6 cifras</b> o una contraseña de al menos 6 caracteres.</p>
+        </div>
+        <form class="stack" id="pw-activar" autocomplete="off">
+          <input type="text" name="username" value="Carnet de notes" autocomplete="username" hidden>
+          <label class="field">Nueva contraseña<input type="password" id="pw-new" autocomplete="new-password" minlength="6" required></label>
+          <label class="field">Repítela<input type="password" id="pw-rep" autocomplete="new-password" minlength="6" required></label>
+          <label class="check"><input type="checkbox" id="pw-ack" required> <span>Entiendo que <b>si olvido la contraseña, no se pueden recuperar los datos</b> (ni siquiera quien hizo la app).</span></label>
+          <p class="small error" id="pw-err" hidden></p>
+          <div class="row"><button class="btn primary" type="submit">Activar contraseña</button></div>
+        </form>
+      </div>`;
+    }
+    return `<div class="card narrow stack">
+      <div>
+        <h3><span class="ok-dot"></span> Contraseña activada</h3>
+        <p class="small">Los datos de este dispositivo y las copias de seguridad van cifrados.</p>
+        <div class="row" style="margin-top:8px">
+          <label class="field">Bloquear tras
+            <select data-ch="autolock">${opciones.map(([v, t]) => `<option value="${v}" ${Number(min) === v ? 'selected' : ''}>${t} sin usarla</option>`).join('')}</select></label>
+          <button class="btn" data-act="bloquear" style="align-self:flex-end">Bloquear ahora</button>
+        </div>
+      </div>
+      <hr class="sep">
+      <form class="stack" id="pw-cambiar" autocomplete="off">
+        <h3>Cambiar la contraseña</h3>
+        <input type="text" name="username" value="Carnet de notes" autocomplete="username" hidden>
+        <label class="field">Contraseña actual<input type="password" id="pw-cur" autocomplete="current-password" required></label>
+        <label class="field">Nueva contraseña<input type="password" id="pw-new" autocomplete="new-password" minlength="6" required></label>
+        <label class="field">Repítela<input type="password" id="pw-rep" autocomplete="new-password" minlength="6" required></label>
+        <p class="small error" id="pw-err" hidden></p>
+        <div class="row"><button class="btn primary" type="submit">Cambiar contraseña</button></div>
+      </form>
+      <hr class="sep">
+      <form class="stack" id="pw-quitar" autocomplete="off">
+        <h3>Quitar la contraseña</h3>
+        <p class="small">Los datos volverán a guardarse sin cifrar en este dispositivo.</p>
+        <input type="text" name="username" value="Carnet de notes" autocomplete="username" hidden>
+        <label class="field">Contraseña actual<input type="password" id="pw-cur2" autocomplete="current-password" required></label>
+        <p class="small error" id="pw-err2" hidden></p>
+        <div class="row"><button class="btn danger" type="submit">Quitar contraseña</button></div>
+      </form>
     </div>`;
   }
 
@@ -893,7 +989,7 @@
     const last = S.pruebas[S.pruebas.length - 1];
     const p = {
       id: uid(), nombre: '', fecha: today(), eval: last ? Number(last.eval) : 1,
-      grupos: S.grupos.length === 1 ? [S.grupos[0].id] : (last ? last.grupos.filter(grupoById) : []),
+      grupos: S.grupos.length === 1 ? [S.grupos[0].id] : [], // sin grupos: se eligen al crearla
       peso: 1, sobre: last ? Number(last.sobre) || 10 : 10, modo: 'preguntas', preguntas: [], notas: {}
     };
     S.pruebas.push(p);
@@ -1054,16 +1150,34 @@
       if (!confirm(`¿Eliminar «${m.nombre}»?`)) return;
       S.marcos = S.marcos.filter((x) => x.id !== m.id); ui.cfgMarcoId = null; save(); render();
     },
-    backup: () => {
-      const name = `carnet-de-notes_${(S.curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}.json`;
-      S.lastBackup = Date.now();
-      save();
-      download(name, JSON.stringify(S, null, 1), 'application/json');
-      render();
+    backup: () => guardarCopia(true),
+    backupPlano: () => {
+      if (!confirm('Esta copia NO irá cifrada: cualquiera que tenga el archivo podrá leer las notas. Guárdala en un sitio seguro. ¿Continuar?')) return;
+      guardarCopia(false);
+    },
+    bloquear: () => bloquear(),
+    olvido: () => {
+      openModal(`<header><h2>¿Has olvidado la contraseña?</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+        <p class="small">Los datos de este dispositivo están cifrados con tu contraseña y <b>no hay forma de recuperarlos sin ella</b>.</p>
+        <p class="small">Si tienes una <b>copia de seguridad</b>, puedes borrar los datos de este dispositivo y cargar después la copia desde <i>Ajustes → Datos y copias</i> (si la copia está cifrada, te pedirá la contraseña con la que se guardó).</p>
+        <div class="row" style="justify-content:flex-end;margin-top:12px">
+          <button class="btn" data-act="closeModal">Volver</button>
+          <button class="btn danger" data-act="borrarBloqueada">Borrar los datos de este dispositivo</button>
+        </div>`);
+    },
+    borrarBloqueada: () => {
+      if (!confirm('Se borrarán TODOS los datos de este dispositivo (grupos, alumnos, pruebas y notas). No se puede deshacer.')) return;
+      if (!confirm('Última confirmación: ¿borrar todo y empezar de cero?')) return;
+      closeModal();
+      claveGen++; CLAVE = null;
+      try { localStorage.removeItem(KEY); } catch (e) { /* nada */ }
+      S = defaultState(); save(); ui.cfgTab = 'datos'; go('config');
+      toast('Datos borrados. Puedes cargar una copia de seguridad.');
     },
     reset: () => {
       if (!confirm('¿Borrar TODOS los datos de este dispositivo? Asegúrate de tener una copia de seguridad.')) return;
-      if (!confirm('Última confirmación: se borrarán grupos, alumnos, pruebas y notas.')) return;
+      if (!confirm('Última confirmación: se borrarán grupos, alumnos, pruebas y notas' + (CLAVE ? ', y la contraseña.' : '.'))) return;
+      claveGen++; CLAVE = null;
       S = defaultState(); save(); go('config');
     }
   };
@@ -1150,24 +1264,229 @@
       const f = el.files[0]; if (!f) return;
       const r = new FileReader();
       r.onload = () => {
-        try {
-          const data = JSON.parse(r.result);
-          if (!data || !Array.isArray(data.pruebas) || !(Array.isArray(data.marcos) || Array.isArray(data.criterios))) throw new Error('El archivo no es una copia de Carnet de notes.');
-          const n = data.pruebas.length, ng = (data.grupos || []).length;
-          if (!confirm(`Cargar la copia «${f.name}» (${ng} grupos, ${n} pruebas)? Sustituye los datos actuales de este dispositivo.`)) return;
-          S = migrate(data); S.lastBackup = Date.now(); save(); render(); toast('Copia cargada');
-        } catch (e) { alert('No se ha podido cargar: ' + e.message); }
+        let data;
+        try { data = JSON.parse(r.result); } catch (e) { return alert('No se ha podido cargar: el archivo no es una copia de Carnet de notes.'); }
+        if (Cifrado.esSobre(data)) return pedirPassCopia(f.name, data);
+        cargarCopia(f.name, data, null);
       };
       r.readAsText(f);
       el.value = '';
-    }
+    },
+    autolock: (el) => { S.settings.autolock = Number(el.value); save(); toast(Number(el.value) ? 'Se bloqueará tras ' + el.selectedOptions[0].text : 'No se bloqueará sola'); }
   };
+
+  /* =========================================================
+   * Contraseña, bloqueo y copias cifradas
+   * ========================================================= */
+  const nombreCopia = (sufijo) => `carnet-de-notes_${(S.curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}${sufijo}.json`;
+
+  async function guardarCopia(cifrada) {
+    S.lastBackup = Date.now();
+    save();
+    if (CLAVE && cifrada) {
+      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(S));
+      download(nombreCopia('_cifrada'), JSON.stringify(Object.assign({ app: 'carnet-de-notes' }, sobre)), 'application/json');
+    } else {
+      download(nombreCopia(''), JSON.stringify(S, null, 1), 'application/json');
+    }
+    render();
+  }
+
+  function validaCopia(data) {
+    if (!data || !Array.isArray(data.pruebas) || !(Array.isArray(data.marcos) || Array.isArray(data.criterios))) throw new Error('El archivo no es una copia de Carnet de notes.');
+  }
+
+  // Carga una copia ya descifrada. claveCopia: clave con la que venía cifrada (o null).
+  function cargarCopia(nombre, data, claveCopia) {
+    try {
+      validaCopia(data);
+      const n = data.pruebas.length, ng = (data.grupos || []).length;
+      if (!confirm(`Cargar la copia «${nombre}» (${ng} grupos, ${n} pruebas)? Sustituye los datos actuales de este dispositivo.`)) return;
+      let aviso = 'Copia cargada';
+      // Una copia protegida en un dispositivo sin contraseña: se adopta la misma contraseña
+      if (claveCopia && !CLAVE) { claveGen++; CLAVE = claveCopia; aviso = 'Copia cargada. Este dispositivo usa ahora la contraseña de la copia.'; }
+      S = migrate(data); S.lastBackup = Date.now(); save(); render(); toast(aviso);
+    } catch (e) { alert('No se ha podido cargar: ' + e.message); }
+  }
+
+  let copiaPendiente = null;
+  function pedirPassCopia(nombre, sobre) {
+    copiaPendiente = { nombre, sobre };
+    openModal(`<header><h2>Copia protegida</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <form class="stack" id="pw-copia" autocomplete="off">
+        <p class="small">«${esc(nombre)}» está cifrada. Escribe la contraseña con la que se guardó.</p>
+        <input type="text" name="username" value="Carnet de notes" autocomplete="username" hidden>
+        <label class="field">Contraseña<input type="password" id="pw-copia-in" autocomplete="current-password" required></label>
+        <p class="small error" id="pw-copia-err" hidden></p>
+        <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">Abrir copia</button></div>
+      </form>`);
+    setTimeout(() => $('#pw-copia-in')?.focus(), 0);
+  }
+
+  // ---- Pantalla de desbloqueo ----
+  function renderLock() {
+    document.body.classList.add('locked');
+    renderBackupBadge();
+    $('#app').innerHTML = `<div class="lockwrap"><div class="card lockcard">
+      <img src="icons/icon.svg" alt="" width="56" height="56">
+      <h2>Carnet de notes</h2>
+      <p class="small muted">Los datos están protegidos con contraseña.</p>
+      <form class="stack" id="lock-form" autocomplete="off">
+        <input type="text" name="username" value="Carnet de notes" autocomplete="username" hidden>
+        <label class="field">Contraseña<input type="password" id="lock-pass" autocomplete="current-password" required></label>
+        <p class="small error" id="lock-err" hidden></p>
+        <button class="btn primary" type="submit" id="lock-btn-ok">Desbloquear</button>
+      </form>
+      <button class="linkbtn small" data-act="olvido">¿Has olvidado la contraseña?</button>
+    </div></div>`;
+    setTimeout(() => $('#lock-pass')?.focus(), 0);
+  }
+
+  async function desbloquear(pass) {
+    const sobre = sobreGuardado();
+    if (!sobre) { S = load() || defaultState(); document.body.classList.remove('locked'); return render(); }
+    const { clave, texto } = await Cifrado.abrir(sobre, pass); // lanza si es incorrecta
+    CLAVE = clave;
+    S = migrate(JSON.parse(texto));
+    document.body.classList.remove('locked');
+    ultimaActividad = Date.now();
+    render();
+  }
+
+  function bloquear() {
+    if (!CLAVE) return;
+    closeModal();
+    S = null;
+    CLAVE = null;
+    render();
+  }
+
+  function updateLockBtn() {
+    const b = $('#lock-btn');
+    if (b) b.hidden = !CLAVE;
+  }
+
+  // Bloqueo automático por inactividad (también si la app se queda en segundo plano)
+  let ultimaActividad = Date.now();
+  let ocultaDesde = null;
+  const minutosBloqueo = () => (S && S.settings ? Number(S.settings.autolock) : 15);
+  function caducada(desde) {
+    const m = minutosBloqueo();
+    return CLAVE && m > 0 && Date.now() - desde > m * 60000;
+  }
+  ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach((ev) =>
+    document.addEventListener(ev, () => { ultimaActividad = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => { if (caducada(ultimaActividad)) bloquear(); }, 20000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') ocultaDesde = Date.now();
+    else if (ocultaDesde && (caducada(ocultaDesde) || caducada(ultimaActividad))) bloquear();
+  });
+
+  function mostrarError(id, msg) {
+    const el = $('#' + id);
+    if (el) { el.textContent = msg; el.hidden = false; }
+  }
+
+  async function conEspera(form, fn) {
+    const btn = form.querySelector('button[type=submit]');
+    const txt = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Un momento…'; }
+    try { await fn(); } finally { if (btn && document.contains(btn)) { btn.disabled = false; btn.textContent = txt; } }
+  }
+
+  function validaNueva(n, r) {
+    if (n.length < 6) return 'Debe tener al menos 6 caracteres (o un PIN de 6 cifras).';
+    if (n !== r) return 'Las dos contraseñas no coinciden.';
+    return null;
+  }
+
+  // Formularios (contraseña y desbloqueo)
+  document.addEventListener('submit', async (e) => {
+    const form = e.target;
+    const id = form.id;
+    if (!['lock-form', 'pw-activar', 'pw-cambiar', 'pw-quitar', 'pw-copia'].includes(id)) return;
+    e.preventDefault();
+
+    if (id === 'lock-form') {
+      const inp = $('#lock-pass');
+      await conEspera(form, async () => {
+        try { await desbloquear(inp.value); } catch (err) {
+          mostrarError('lock-err', 'Contraseña incorrecta.');
+          inp.value = ''; inp.focus();
+          form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+        }
+      });
+      return;
+    }
+
+    if (id === 'pw-activar') {
+      const n = $('#pw-new').value, r = $('#pw-rep').value;
+      const err = validaNueva(n, r);
+      if (err) return mostrarError('pw-err', err);
+      if (!$('#pw-ack').checked) return mostrarError('pw-err', 'Marca la casilla para confirmar que lo entiendes.');
+      await conEspera(form, async () => {
+        const clave = await Cifrado.nuevaClave(n);
+        claveGen++; CLAVE = clave;
+        save(); await escrituras;
+        render();
+        toast('Contraseña activada. Guarda una copia de seguridad (irá cifrada).');
+      });
+      return;
+    }
+
+    if (id === 'pw-cambiar') {
+      const cur = $('#pw-cur').value, n = $('#pw-new').value, r = $('#pw-rep').value;
+      const err = validaNueva(n, r);
+      if (err) return mostrarError('pw-err', err);
+      await conEspera(form, async () => {
+        await escrituras;
+        try { await Cifrado.abrir(sobreGuardado(), cur); } catch (e2) { return mostrarError('pw-err', 'La contraseña actual no es correcta.'); }
+        const clave = await Cifrado.nuevaClave(n);
+        claveGen++; CLAVE = clave;
+        save(); await escrituras;
+        render();
+        toast('Contraseña cambiada. Las copias antiguas siguen abriéndose con la contraseña anterior.');
+      });
+      return;
+    }
+
+    if (id === 'pw-quitar') {
+      const cur = $('#pw-cur2').value;
+      await conEspera(form, async () => {
+        await escrituras;
+        try { await Cifrado.abrir(sobreGuardado(), cur); } catch (e2) { return mostrarError('pw-err2', 'La contraseña no es correcta.'); }
+        if (!confirm('¿Quitar la contraseña? Los datos se guardarán sin cifrar en este dispositivo.')) return;
+        claveGen++; CLAVE = null;
+        save();
+        render();
+        toast('Contraseña quitada.');
+      });
+      return;
+    }
+
+    if (id === 'pw-copia' && copiaPendiente) {
+      const inp = $('#pw-copia-in');
+      await conEspera(form, async () => {
+        let res;
+        try { res = await Cifrado.abrir(copiaPendiente.sobre, inp.value); } catch (e2) {
+          mostrarError('pw-copia-err', 'Contraseña incorrecta.'); inp.value = ''; inp.focus(); return;
+        }
+        const { nombre } = copiaPendiente;
+        copiaPendiente = null;
+        closeModal();
+        let data;
+        try { data = JSON.parse(res.texto); } catch (e3) { return alert('La copia está dañada.'); }
+        cargarCopia(nombre, data, res.clave);
+      });
+    }
+  });
 
   /* =========================================================
    * Exportar a Excel
    * ========================================================= */
   function exportXlsx() {
     if (!S.grupos.length) return toast('No hay datos que exportar');
+    if (CLAVE && !confirm('El archivo Excel NO va cifrado: cualquiera que lo tenga podrá leer las notas. ¿Exportar igualmente?')) return;
     const sheets = [];
     const r2 = round2;
     S.grupos.forEach((g) => {
@@ -1562,14 +1881,28 @@
   });
 
   // Si otra pestaña cambia los datos, recargarlos
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY && e.newValue) { S = migrate(JSON.parse(e.newValue)); render(); }
+  window.addEventListener('storage', async (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    let data;
+    try { data = JSON.parse(e.newValue); } catch (err) { return; }
+    if (Cifrado.esSobre(data)) {
+      if (!CLAVE) { if (S) { S = null; render(); } return; } // se activó la contraseña en otra pestaña
+      try { S = migrate(JSON.parse(await Cifrado.descifrar(CLAVE, data))); render(); } catch (err) { bloquear(); } // contraseña cambiada
+    } else {
+      if (CLAVE) { claveGen++; CLAVE = null; } // se quitó la contraseña en otra pestaña
+      S = migrate(data); document.body.classList.remove('locked'); render();
+    }
   });
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
+  // Arranque: con contraseña, pantalla de desbloqueo; sin ella, directamente
+  if (!sobreGuardado()) S = load() || defaultState();
   render();
 
   // Exponer para pruebas/depuración
-  window.Carnet = { get state() { return S; }, evalResult, finalResult, notaPrueba, exportXlsx, demoState };
+  window.Carnet = {
+    get state() { return S; }, evalResult, finalResult, notaPrueba, exportXlsx, demoState,
+    protegidaYAbierta: () => !!CLAVE
+  };
 })();

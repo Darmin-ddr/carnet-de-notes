@@ -27,6 +27,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Nota del boletín** redondeada o truncada.
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
+- **Contraseña opcional** que cifra los datos y las copias, con bloqueo automático.
 - **Copia de seguridad** en un archivo, que sirve también para pasar los datos del ordenador al móvil.
 - **Se instala como una app** (botón *Instalar*) y **funciona sin conexión**; se actualiza sola cuando hay una versión nueva.
 - **Modo claro y oscuro**, automático o a elegir.
@@ -36,7 +37,9 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 
 Todo se guarda **en el dispositivo** donde usas la app (en el almacenamiento del navegador). No hay servidor, cuentas ni copia en la nube: nadie más ve las notas.
 
-Eso tiene una consecuencia: **el móvil y el ordenador no se sincronizan solos**, y si borras los datos del navegador se pierden. Por eso conviene guardar una copia de vez en cuando (*Ajustes → Datos y copias → Guardar copia*). La app te recuerda arriba cuándo fue la última. Con esa copia puedes pasar todo a otro dispositivo con *Cargar copia*.
+**Contraseña (recomendada).** En *Ajustes → Contraseña* se puede proteger la app con una contraseña o un PIN de 6 cifras. Con ella, los datos del dispositivo y las copias de seguridad van **cifrados** (AES-256; la clave se obtiene de la contraseña con PBKDF2, 600 000 iteraciones) y la app pide la contraseña al abrirse y tras un rato sin usarla (15 minutos por defecto). La contraseña no se guarda en ningún sitio: **si se olvida, los datos no se pueden recuperar**, así que conviene tener copias. El Excel exportado no va cifrado.
+
+Además, **el móvil y el ordenador no se sincronizan solos**, y si borras los datos del navegador se pierden. Por eso conviene guardar una copia de vez en cuando (*Ajustes → Datos y copias → Guardar copia*). La app te recuerda arriba cuándo fue la última. Con esa copia puedes pasar todo a otro dispositivo con *Cargar copia*.
 
 ## Instálala (recomendado)
 
@@ -71,6 +74,7 @@ Es una web estática, sin compilación ni dependencias: HTML, CSS y JavaScript t
 | `css/app.css` | Estilos (claro y oscuro con variables CSS). |
 | `js/app.js` | La app: datos, cálculos y pantallas. |
 | `js/curriculo.js` | Criterios oficiales. Para añadir otra materia o etapa, se añade un bloque. |
+| `js/cifrado.js` | Cifrado con contraseña (Web Crypto: PBKDF2 + AES-GCM). |
 | `js/xlsx.js` | Lectura y escritura de Excel (.xlsx) sin librerías externas. |
 | `js/tema.js` | Modo claro / oscuro. |
 | `js/pwa.js` | Registro del service worker y detección de versiones nuevas. |
