@@ -282,3 +282,24 @@ td.dim { color: var(--ink-3); }
   .toolbar > .row { width: 100%; }
   .toolbar > .row .btn { flex: 1; }
 }
+
+/* ---------- Ajustes: pestañas ---------- */
+.subtabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: -4px 0 16px; padding: 4px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs button { flex: 0 0 auto; height: var(--ctl); padding: 0 14px; border: 0; border-radius: 9px; background: none; cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--ink-2); white-space: nowrap; }
+.subtabs button:hover { color: var(--bleu); background: var(--bg); }
+.subtabs button.on { background: var(--bleu-soft); color: var(--bleu); }
+.card.narrow { max-width: 920px; }
+hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.card h3 + .radio-list { margin-top: 6px; }
+.plist button.item.compact { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; }
+.plist button.item.compact b { display: inline; }
+.plist button.item.compact span { font-size: .78rem; color: var(--ink-3); background: var(--chip-grey); border-radius: 999px; padding: 1px 8px; }
+@media (min-width: 861px) {
+  .plist { position: sticky; top: 120px; max-height: calc(100vh - 140px); overflow: auto; }
+}
+@media (max-width: 560px) {
+  .subtabs { flex-wrap: wrap; overflow: visible; }
+  .subtabs button { flex: 1 1 auto; padding: 0 10px; }
+  .layout-2 > section { scroll-margin-top: 110px; }
+}

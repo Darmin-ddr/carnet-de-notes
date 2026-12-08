@@ -99,7 +99,9 @@
     calGrupoId: null,
     resGrupoId: null,
     resEval: 1,
-    cfgMarcoId: null
+    cfgMarcoId: null,
+    cfgTab: localStorage.getItem(KEY + ':cfgTab') || 'grupos',
+    cfgGrupoId: null
   };
 
   /* =========================================================
@@ -332,7 +334,7 @@
         <p class="small">¿Quieres probar antes? Carga unos datos de ejemplo y juega con ellos.</p>
         <div class="row" style="justify-content:center">
           <button class="btn primary" data-act="openImport">Importar alumnos</button>
-          <button class="btn" data-act="go" data-tab="config">Crearlos a mano</button>
+          <button class="btn" data-act="goCfg" data-t="grupos">Crearlos a mano</button>
           <button class="btn" data-act="demo">Cargar ejemplo</button>
         </div></div>`;
     }
@@ -688,8 +690,79 @@
   /* =========================================================
    * Vista: Ajustes
    * ========================================================= */
+  const CFG_TABS = [
+    ['grupos', 'Grupos y alumnos'],
+    ['criterios', 'Criterios'],
+    ['calculo', 'Cálculo de notas'],
+    ['datos', 'Datos y copias'],
+    ['apariencia', 'Apariencia']
+  ];
+
   function viewConfig() {
-    if (!marcoById(ui.cfgMarcoId)) ui.cfgMarcoId = (marcoDeGrupo(S.grupos[0]) || S.marcos[0] || {}).id;
+    if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'grupos';
+    const views = { grupos: cfgGrupos, criterios: cfgCriterios, calculo: cfgCalculo, datos: cfgDatos, apariencia: cfgApariencia };
+    return `<nav class="subtabs" aria-label="Secciones de ajustes">${CFG_TABS.map(([k, t]) =>
+      `<button class="${k === ui.cfgTab ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>
+      ${views[ui.cfgTab]()}`;
+  }
+
+  // ---- Grupos y alumnos: lista a la izquierda, detalle a la derecha ----
+  function cfgGrupos() {
+    const head = `<div class="row" style="gap:8px"><button class="btn primary sm" data-act="openImport">Importar alumnos</button><button class="btn sm" data-act="addGrupo">+ Grupo</button></div>`;
+    if (!S.grupos.length) {
+      return `<div class="card empty"><p>No hay grupos todavía. Impórtalos desde la plantilla Excel o créalos a mano (p. ej. «4º A»).</p>
+        <div class="row" style="justify-content:center">${head}</div></div>`;
+    }
+    if (!grupoById(ui.cfgGrupoId)) ui.cfgGrupoId = S.grupos[0].id;
+    const g = grupoById(ui.cfgGrupoId);
+
+    // Lista agrupada por ciclo y ordenada por nombre
+    const bloques = S.marcos.map((m) => ({
+      m, gs: S.grupos.filter((x) => marcoDeGrupo(x).id === m.id).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+    })).filter((b) => b.gs.length);
+    const lista = bloques.map((b) => `<h4>${esc(marcoCorto(b.m) || b.m.nombre)}</h4>` + b.gs.map((x) => `
+      <button class="item compact ${x.id === g.id ? 'active' : ''}" data-act="cfgGrupo" data-id="${x.id}">
+        <b>${esc(x.nombre)}</b><span>${x.alumnos.length}</span>
+      </button>`).join('')).join('');
+
+    const detalle = `<div class="card stack">
+        <div class="row between">
+          <h2>${esc(g.nombre)}</h2>
+          <button class="btn sm danger" data-act="delGrupo" data-id="${g.id}">Eliminar grupo</button>
+        </div>
+        <div class="form-grid">
+          <label class="field">Nombre del grupo<input type="text" value="${esc(g.nombre)}" data-ch="gNombre" data-id="${g.id}"></label>
+          <label class="field wide">Criterios de evaluación
+            <select data-ch="gMarco" data-id="${g.id}">${S.marcos.map((m) => `<option value="${esc(m.id)}" ${m.id === g.marcoId ? 'selected' : ''}>${esc(m.nombre)}${m.region ? ' (' + esc(m.region) + ')' : ''}</option>`).join('')}</select></label>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="row between">
+          <h3>Alumnos <span class="pill grey">${g.alumnos.length}</span></h3>
+          ${g.alumnos.length > 1 ? `<button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>` : ''}
+        </div>
+        ${g.alumnos.length ? `<ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></li>`).join('')}</ul>`
+          : '<p class="muted small">Este grupo no tiene alumnos.</p>'}
+        <details ${g.alumnos.length ? '' : 'open'}>
+          <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
+          <p class="small muted">Un nombre por línea (por ejemplo, copiado de SIGAD o de Excel).</p>
+          <textarea rows="5" id="paste-${g.id}" placeholder="Apellidos, Nombre&#10;Apellidos, Nombre&#10;…"></textarea>
+          <div style="margin-top:8px"><button class="btn sm primary" data-act="addAl" data-id="${g.id}">Añadir a ${esc(g.nombre)}</button></div>
+        </details>
+      </div>`;
+
+    return `<div class="layout-2">
+      <aside class="card plist">
+        <div class="row between" style="padding:4px 6px 8px;gap:8px"><h3>Grupos</h3>${head}</div>
+        ${lista}
+      </aside>
+      <section>${detalle}</section>
+    </div>`;
+  }
+
+  // ---- Criterios ----
+  function cfgCriterios() {
+    if (!marcoById(ui.cfgMarcoId)) ui.cfgMarcoId = (marcoDeGrupo(grupoById(ui.cfgGrupoId) || S.grupos[0]) || S.marcos[0] || {}).id;
     const cm = marcoById(ui.cfgMarcoId);
     let lastComp = null;
     const critRows = sortedCrits(cm).map((c) => {
@@ -704,89 +777,98 @@
         <td><input class="num" type="text" inputmode="decimal" value="${fmtIn(c.peso)}" data-ch="cPeso" ${a}></td>
         <td><button class="btn icon ghost danger" data-act="delCrit" ${a} title="Eliminar">✕</button></td></tr>`;
     }).join('');
-    const enUso = (m) => S.grupos.filter((g) => g.marcoId === m.id).length;
+    const enUso = S.grupos.filter((g) => g.marcoId === cm.id);
 
-    const grupos = S.grupos.map((g) => `
-      <div class="card stack">
-        <div class="row between">
-          <input type="text" value="${esc(g.nombre)}" data-ch="gNombre" data-id="${g.id}" style="font-weight:700;font-size:1.05rem;max-width:200px">
-          <div class="row"><span class="pill grey">${g.alumnos.length} alumnos</span>
-            <button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>
-            <button class="btn sm danger" data-act="delGrupo" data-id="${g.id}">Eliminar grupo</button></div>
+    return `<div class="card narrow">
+      <p class="small muted" style="margin-top:0">Cada grupo usa los criterios de su ciclo. Los oficiales son los del currículo de Aragón (Orden ECD/1172/2022); puedes concretar su redacción como en tu programación. El <b>peso</b> indica cuánto cuenta cada criterio en la nota de la evaluación (todos 1 = media simple).</p>
+      <div class="toolbar">
+        <div class="seg wrap">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
+        <div class="row" style="gap:8px">
+          ${cm.oficial ? `<button class="btn sm" data-act="restoreMarco" data-m="${esc(cm.id)}" title="Recuperar los textos y criterios oficiales (mantiene los pesos)">Restaurar textos oficiales</button>` : ''}
+          <button class="btn sm" data-act="dupMarco" data-m="${esc(cm.id)}">Duplicar</button>
+          ${!cm.oficial ? `<button class="btn sm danger" data-act="delMarco" data-m="${esc(cm.id)}">Eliminar</button>` : ''}
         </div>
-        <label class="field">Criterios de evaluación
-          <select data-ch="gMarco" data-id="${g.id}">${S.marcos.map((m) => `<option value="${esc(m.id)}" ${m.id === g.marcoId ? 'selected' : ''}>${esc(m.nombre)}${m.region ? ' (' + esc(m.region) + ')' : ''}</option>`).join('')}</select></label>
-        ${g.alumnos.length ? `<ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}"><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar">✕</button></li>`).join('')}</ul>` : ''}
-        <details ${g.alumnos.length ? '' : 'open'}>
-          <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
-          <p class="small muted">Pega la lista (un nombre por línea, por ejemplo copiado de SIGAD o de Excel).</p>
-          <textarea rows="5" id="paste-${g.id}" placeholder="Apellidos, Nombre&#10;Apellidos, Nombre&#10;…"></textarea>
-          <button class="btn sm primary" data-act="addAl" data-id="${g.id}">Añadir a ${esc(g.nombre)}</button>
-        </details>
-      </div>`).join('');
+      </div>
+      <p class="small"><b>${esc(cm.nombre)}</b>${cm.region ? ' · ' + esc(cm.region) : ''} · ${cm.criterios.length} criterios · ${enUso.length ? 'lo usan: ' + enUso.map((g) => esc(g.nombre)).join(', ') : 'ningún grupo lo usa'}</p>
+      <table class="ctable"><thead><tr><th>Código</th><th>Descripción</th><th>Peso</th><th></th></tr></thead><tbody>${critRows}</tbody></table>
+      <div class="row" style="margin-top:10px;gap:8px">
+        <input type="text" id="newCrit" placeholder="p. ej. 6.4" style="width:110px" aria-label="Código del nuevo criterio"><button class="btn sm" data-act="addCrit" data-m="${esc(cm.id)}">+ Criterio</button>
+      </div>
+    </div>`;
+  }
 
+  // ---- Cálculo de notas ----
+  function cfgCalculo() {
     const st = S.settings;
-    return `<div class="cols-2">
-      <section>
-        <div class="row between" style="margin-bottom:12px"><h2>Grupos y alumnos</h2><div class="row"><button class="btn primary sm" data-act="openImport">Importar alumnos</button><button class="btn sm" data-act="addGrupo">+ Grupo</button></div></div>
-        ${grupos || '<div class="card empty">No hay grupos. Crea el primero (p. ej. «4º A»).</div>'}
-      </section>
-      <section>
-        <div class="card">
-          <h2>Criterios de evaluación</h2>
-          <p class="small muted">Cada grupo usa los criterios de su ciclo. Los oficiales son los del currículo de Aragón (Orden ECD/1172/2022); puedes concretar su redacción como en tu programación. El <b>peso</b> indica cuánto cuenta cada criterio en la nota de la evaluación (todos 1 = media simple).</p>
-          <div class="seg wrap" style="margin:6px 0 10px">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
-          <p class="small"><b>${esc(cm.nombre)}</b>${cm.region ? ' · ' + esc(cm.region) : ''} · ${cm.criterios.length} criterios · ${enUso(cm)} grupo(s)</p>
-          <table class="ctable"><thead><tr><th>Código</th><th>Descripción</th><th>Peso</th><th></th></tr></thead><tbody>${critRows}</tbody></table>
-          <div class="row" style="margin-top:10px">
-            <input type="text" id="newCrit" placeholder="p. ej. 6.4" style="width:100px"><button class="btn sm" data-act="addCrit" data-m="${esc(cm.id)}">+ Criterio</button>
-            <span style="flex:1"></span>
-            ${cm.oficial ? `<button class="btn sm" data-act="restoreMarco" data-m="${esc(cm.id)}" title="Recuperar los textos y criterios oficiales (mantiene los pesos)">Restaurar textos oficiales</button>` : ''}
-            <button class="btn sm" data-act="dupMarco" data-m="${esc(cm.id)}">Duplicar</button>
-            ${!cm.oficial ? `<button class="btn sm danger" data-act="delMarco" data-m="${esc(cm.id)}">Eliminar</button>` : ''}
-          </div>
+    return `<div class="card narrow stack">
+      <div>
+        <h3>Nota final de curso</h3>
+        <div class="radio-list">
+          <label><input type="radio" name="fm" value="media" ${st.finalMode !== 'continua' ? 'checked' : ''} data-ch="finalMode"><span>Media de las tres evaluaciones<small>Con los pesos de abajo.</small></span></label>
+          <label><input type="radio" name="fm" value="continua" ${st.finalMode === 'continua' ? 'checked' : ''} data-ch="finalMode"><span>Evaluación continua<small>Cada criterio se calcula con todas las pruebas del curso y la final es la media de los criterios.</small></span></label>
         </div>
+        <div class="row" style="margin-top:6px">${EVALS.map((e) => `<label class="field">Peso ${EVAL_SHORT[e]}<input class="num" type="text" inputmode="decimal" value="${fmtIn(st.evalWeights[e])}" data-ch="evW" data-ev="${e}"></label>`).join('')}</div>
+      </div>
+      <hr class="sep">
+      <div>
+        <h3>Nota del boletín (entera)</h3>
+        <div class="radio-list">
+          <label><input type="radio" name="bol" value="redondear" ${st.boletin !== 'truncar' ? 'checked' : ''} data-ch="boletin"><span>Redondear <small>4,5 → 5 · 6,49 → 6</small></span></label>
+          <label><input type="radio" name="bol" value="truncar" ${st.boletin === 'truncar' ? 'checked' : ''} data-ch="boletin"><span>Truncar <small>4,9 → 4 · 6,99 → 6</small></span></label>
+        </div>
+      </div>
+      <hr class="sep">
+      <div class="small muted">
+        <h3 style="color:var(--ink)">Cómo se calcula</h3>
+        <p><b>Criterio en una prueba:</b> puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10.</p>
+        <p><b>Criterio en una evaluación:</b> media de sus notas en las pruebas de la evaluación (ponderada por el peso de cada prueba).</p>
+        <p><b>Nota de la evaluación:</b> media de los criterios evaluados, ponderada por el peso de cada criterio.</p>
+        <p><b>Preguntas en blanco:</b> si el alumno tiene alguna nota en la prueba, cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.</p>
+      </div>
+    </div>`;
+  }
 
-        <div class="card">
-          <h2>Cálculo de notas</h2>
-          <div class="field" style="margin-top:8px">Nota final de curso</div>
-          <div class="radio-list">
-            <label><input type="radio" name="fm" value="media" ${st.finalMode !== 'continua' ? 'checked' : ''} data-ch="finalMode"><span>Media de las tres evaluaciones<small>Con los pesos de abajo.</small></span></label>
-            <label><input type="radio" name="fm" value="continua" ${st.finalMode === 'continua' ? 'checked' : ''} data-ch="finalMode"><span>Evaluación continua<small>Cada criterio se calcula con todas las pruebas del curso y la final es la media de los criterios.</small></span></label>
-          </div>
-          <div class="row" style="margin:6px 0 14px">${EVALS.map((e) => `<label class="field">Peso ${EVAL_SHORT[e]}<input class="num" type="text" inputmode="decimal" value="${fmtIn(st.evalWeights[e])}" data-ch="evW" data-ev="${e}"></label>`).join('')}</div>
-          <div class="field">Nota del boletín (entera)</div>
-          <div class="radio-list">
-            <label><input type="radio" name="bol" value="redondear" ${st.boletin !== 'truncar' ? 'checked' : ''} data-ch="boletin"><span>Redondear <small>4,5 → 5 · 6,49 → 6</small></span></label>
-            <label><input type="radio" name="bol" value="truncar" ${st.boletin === 'truncar' ? 'checked' : ''} data-ch="boletin"><span>Truncar <small>4,9 → 4 · 6,99 → 6</small></span></label>
-          </div>
+  // ---- Datos y copias ----
+  function cfgDatos() {
+    const last = S.lastBackup ? new Date(S.lastBackup).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : null;
+    return `<div class="card narrow stack">
+      <div>
+        <h3>Copia de seguridad</h3>
+        <p class="small">Los datos se guardan <b>solo en este dispositivo</b> (no se suben a internet). Guarda una copia a menudo, y úsala también para pasar los datos del ordenador al móvil o al revés.</p>
+        <p class="small muted">${last ? 'Última copia: ' + esc(last) : 'Todavía no has guardado ninguna copia.'}</p>
+        <label class="field" style="max-width:420px">Nombre del curso (aparece en el nombre de los archivos)<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Francés 2026-27" data-ch="curso"></label>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" data-act="backup">Guardar copia</button>
+          <label class="btn">Cargar copia<input type="file" accept=".json,application/json" data-ch="restore" hidden></label>
         </div>
+      </div>
+      <hr class="sep">
+      <div>
+        <h3>Exportar</h3>
+        <p class="small">Un Excel con las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios.</p>
+        <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
+      </div>
+      <hr class="sep">
+      <div>
+        <h3>Probar y empezar de cero</h3>
+        <p class="small">Los datos de ejemplo y «Borrar todo» sustituyen todo lo que hay en este dispositivo. Guarda antes una copia.</p>
+        <div class="row">
+          <button class="btn" data-act="demo">Cargar datos de ejemplo</button>
+          <button class="btn danger" data-act="reset">Borrar todo</button>
+        </div>
+      </div>
+      <p class="small muted">Carnet de notes · versión ${esc(window.APP_VERSION || '')}</p>
+    </div>`;
+  }
 
-        <div class="card">
-          <h2>Apariencia</h2>
-          <div class="radio-list">
-            ${[['auto', 'Automática', 'Como el sistema del dispositivo'], ['claro', 'Clara', ''], ['oscuro', 'Oscura', '']].map(([v, t, sub]) => `<label><input type="radio" name="tema" value="${v}" ${window.Tema && Tema.get() === v ? 'checked' : ''} data-ch="tema"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span></label>`).join('')}
-          </div>
-          <p class="small muted">Se guarda en este dispositivo. También se cambia con el botón ◐ de arriba.</p>
-        </div>
-
-        <div class="card stack">
-          <h2>Copia de seguridad</h2>
-          <p class="small">Los datos se guardan <b>solo en este dispositivo</b> (no se suben a internet). Guarda una copia a menudo, y úsala también para pasar los datos del ordenador al móvil o al revés.</p>
-          <label class="field">Curso / descripción<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Francés 4º ESO 2026-27" data-ch="curso"></label>
-          <div class="row">
-            <button class="btn primary" data-act="backup">Guardar copia</button>
-            <label class="btn">Cargar copia<input type="file" accept=".json,application/json" data-ch="restore" hidden></label>
-            <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
-          </div>
-          <hr style="border:0;border-top:1px solid var(--line);width:100%">
-          <div class="row">
-            <button class="btn sm" data-act="demo">Cargar datos de ejemplo</button>
-            <button class="btn sm danger" data-act="reset">Borrar todo</button>
-          </div>
-          <p class="small muted">Versión <span id="app-version">${esc(window.APP_VERSION || '')}</span></p>
-        </div>
-      </section>
+  // ---- Apariencia ----
+  function cfgApariencia() {
+    return `<div class="card narrow">
+      <h3>Tema</h3>
+      <div class="radio-list">
+        ${[['auto', 'Automático', 'Como el sistema del dispositivo'], ['claro', 'Claro', ''], ['oscuro', 'Oscuro', '']].map(([v, t, sub]) => `<label><input type="radio" name="tema" value="${v}" ${window.Tema && Tema.get() === v ? 'checked' : ''} data-ch="tema"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span></label>`).join('')}
+      </div>
+      <p class="small muted">Se guarda en este dispositivo. También se cambia con el botón ◐ de la cabecera.</p>
     </div>`;
   }
 
@@ -817,6 +899,7 @@
 
   const actions = {
     go: (d) => go(d.tab),
+    goCfg: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); go('config'); },
     demo: () => {
       if ((S.pruebas.length || S.grupos.length) && !confirm('Esto sustituye TODOS los datos actuales por datos de ejemplo. ¿Seguro?')) return;
       S = demoState(); save(); go('resultados');
@@ -884,14 +967,15 @@
     addGrupo: () => {
       const nombre = prompt('Nombre del grupo:', `4º ${'ABCDEFGH'[S.grupos.length] || ''}`);
       if (!nombre) return;
-      S.grupos.push({ id: uid(), nombre: nombre.trim(), alumnos: [], marcoId: guessMarco(nombre) }); save(); render();
+      const g = { id: uid(), nombre: nombre.trim(), alumnos: [], marcoId: guessMarco(nombre) };
+      S.grupos.push(g); ui.cfgGrupoId = g.id; ui.cfgTab = 'grupos'; save(); render();
     },
     delGrupo: (d) => {
       const g = grupoById(d.id);
       if (!confirm(`¿Eliminar el grupo ${g.nombre} y todas las notas de sus ${g.alumnos.length} alumnos? No se puede deshacer.`)) return;
       const ids = new Set(g.alumnos.map((a) => a.id));
       S.pruebas.forEach((p) => { p.grupos = p.grupos.filter((x) => x !== g.id); ids.forEach((id) => delete p.notas[id]); });
-      S.grupos = S.grupos.filter((x) => x.id !== g.id); save(); render();
+      S.grupos = S.grupos.filter((x) => x.id !== g.id); ui.cfgGrupoId = null; save(); render();
     },
     addAl: (d) => {
       const ta = $('#paste-' + d.id);
@@ -927,6 +1011,12 @@
       save(); render();
     },
     cfgMarco: (d) => { ui.cfgMarcoId = d.id; render(); },
+    cfgTab: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); render(); window.scrollTo(0, 0); },
+    cfgGrupo: (d) => {
+      ui.cfgGrupoId = d.id; render();
+      // En pantallas estrechas el detalle queda debajo de la lista: llevarlo a la vista
+      if (window.matchMedia('(max-width: 860px)').matches) document.querySelector('.layout-2 > section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
     restoreMarco: (d) => {
       const m = marcoById(d.m); const of = marcosOficiales().find((x) => x.id === d.m);
       if (!m || !of) return;
@@ -1003,7 +1093,7 @@
     calPrueba: (el) => { ui.calPruebaId = el.value; render(); },
     calGrupo: (el) => { ui.calGrupoId = el.value; render(); },
     resGrupo: (el) => { ui.resGrupoId = el.value; render(); },
-    gNombre: (el) => { if (el.value.trim()) { grupoById(el.dataset.id).nombre = el.value.trim(); save(); } },
+    gNombre: (el) => { if (el.value.trim()) { grupoById(el.dataset.id).nombre = el.value.trim(); save(); render(); } },
     gMarco: (el) => {
       const g = grupoById(el.dataset.id);
       const ps = S.pruebas.filter((p) => p.grupos.includes(g.id));
