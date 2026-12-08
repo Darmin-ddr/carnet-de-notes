@@ -5,6 +5,12 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.7.0 — 2026-12-08
+
+- **Comprobación de los puntos**: si las preguntas no suman la nota sobre la que se califica la prueba (por ejemplo, 9 puntos en una prueba sobre 10), aparece un aviso con un botón para ajustarlo.
+- Al pulsar **Calificar**, si hay algo que revisar (puntos que no cuadran, prueba sin grupos o sin preguntas, preguntas sin criterio) se avisa antes. Se puede ajustar, volver a la prueba o calificar igualmente.
+- Cuando los puntos cuadran, se ve un ✓ junto al total.
+
 ## 1.6.1 — 2026-12-08
 
 - Los **desplegables** (prueba, grupo, evaluación…) ya no cortan el texto, y tienen la misma flecha en todos los navegadores y en modo oscuro.

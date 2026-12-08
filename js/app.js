@@ -500,12 +500,63 @@
       ${p.preguntas.length ? `<table class="qtable"><tbody>${rows}</tbody></table>` :
         `<p class="hint">Añade las preguntas o apartados de la prueba. Para cada uno, indica cuántos puntos vale y pulsa los criterios que evalúa. Si es un trabajo o una nota única, basta con una sola «pregunta».</p>`}
       <div class="summary" style="margin-top:12px">
-        <span>Total: <b>${fmt(max, max % 1 ? 2 : 0)} pts</b>${Number(p.sobre) !== max && max ? ` <span class="muted">(se califica sobre ${fmt(p.sobre, p.sobre % 1 ? 2 : 0)})</span>` : ''}</span>
+        <span>Total: <b class="${sumaDescuadrada(p) ? 'g-fail' : ''}">${n2(max)} pts</b> <span class="muted">· se califica sobre ${n2(Number(p.sobre) || 10)}</span>${sumaDescuadrada(p) ? '' : (p.modo !== 'global' && max ? ' <span class="okmark" title="Los puntos cuadran">✓</span>' : '')}</span>
         <span>Evalúa: ${used.length ? used.map((c) => `<span class="pill">${esc(c)}</span>`).join(' ') : '<span class="muted">ningún criterio todavía</span>'}</span>
         ${nGraded ? `<span>Calificados: <b>${nGraded}</b></span>` : ''}
       </div>
-      ${p.preguntas.some((q) => !(q.criterios || []).length) ? '<p class="small" style="color:var(--ambre);margin-top:8px">⚠ Hay preguntas sin criterio: cuentan para la nota del examen, pero no para ningún criterio.</p>' : ''}
+      ${avisosHtml(p, avisosPrueba(p).filter((a) => a.id === 'suma' || a.id === 'criterios'))}
     </div>`;
+  }
+
+  /* =========================================================
+   * Comprobaciones de una prueba antes de calificar
+   * ========================================================= */
+  const n2 = (x) => fmt(x, Math.abs(x % 1) > 1e-9 ? 2 : 0);
+  const sumaDescuadrada = (p) => p.modo !== 'global' && p.preguntas.length > 0 && Math.abs(pruebaMax(p) - (Number(p.sobre) || 10)) > 1e-6;
+  const firmaSuma = (p) => `${pruebaMax(p)}/${Number(p.sobre) || 10}`;
+
+  // Lista de avisos: { id, texto, arreglo? (acción + etiqueta) }
+  function avisosPrueba(p) {
+    const out = [];
+    if (!p.grupos.filter(grupoById).length) out.push({ id: 'grupos', texto: 'No tiene ningún <b>grupo</b> marcado.' });
+    if (!p.preguntas.length) out.push({ id: 'preguntas', texto: 'No tiene <b>preguntas</b>.' });
+    if (sumaDescuadrada(p)) {
+      const max = pruebaMax(p), sobre = Number(p.sobre) || 10;
+      out.push({ id: 'suma', texto: `Las preguntas suman <b>${n2(max)} puntos</b>, pero la prueba se califica <b>sobre ${n2(sobre)}</b>. ${max < sobre ? 'Nadie podría sacar la nota máxima' : 'Sobran puntos'}: ¿falta o sobra alguna pregunta, o algún valor está mal?`, arreglo: { act: 'ajustarSobre', label: `Calificar sobre ${n2(max)}`, corto: `Ajustar a ${n2(max)}` } });
+    }
+    const sinCrit = p.preguntas.filter((q) => !(q.criterios || []).length).length;
+    if (sinCrit) out.push({ id: 'criterios', texto: `${sinCrit === 1 ? 'Hay <b>1 pregunta sin criterio</b>: cuenta' : `Hay <b>${sinCrit} preguntas sin criterio</b>: cuentan`} para la nota del examen, pero no para ningún criterio.` });
+    return out;
+  }
+
+  function avisosHtml(p, avisos, conArreglo = true) {
+    if (!avisos.length) return '';
+    return `<div class="avisos">${avisos.map((a) => `<div class="aviso"><span class="aviso-ico" aria-hidden="true">!</span><div>${a.texto}</div>${conArreglo && a.arreglo ? `<button class="btn sm" data-act="${a.arreglo.act}" data-id="${p.id}">${a.arreglo.label}</button>` : ''}</div>`).join('')}</div>`;
+  }
+
+  // Al pulsar «Calificar»: si hay avisos (y no se aceptaron ya), preguntar antes
+  function preCalificar(p) {
+    const avisos = avisosPrueba(p).filter((a) => !(a.id === 'suma' && p.sumaAceptada === firmaSuma(p)));
+    if (!avisos.length) { ui.calPruebaId = p.id; return go('calificar'); }
+    const suma = avisos.find((a) => a.id === 'suma');
+    openModal(`<header><h2>Antes de calificar</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <p class="small">Revisa esto en «${esc(p.nombre || 'Prueba sin nombre')}»:</p>
+      ${avisosHtml(p, avisos, false)}
+      <div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px">
+        <button class="btn" data-act="closeModal">Volver a la prueba</button>
+        <button class="btn" data-act="calificarIgual" data-id="${p.id}">Calificar igualmente</button>
+        ${suma ? `<button class="btn primary" data-act="ajustarYCalificar" data-id="${p.id}">${suma.arreglo.corto} y calificar</button>` : ''}
+      </div>`);
+  }
+
+  function ajustarSobre(p) {
+    const max = pruebaMax(p);
+    if (!(max > 0)) return;
+    const old = Number(p.sobre) || 10, nuevo = Math.round(max * 100) / 100;
+    // Si hay notas globales puestas (de usar antes ese modo), pasarlas a la nueva escala
+    Object.values(p.notas).forEach((n) => { if (n.g != null) n.g = Math.round((n.g * nuevo / old) * 100) / 100; });
+    p.sobre = nuevo;
+    save();
   }
 
   /* =========================================================
@@ -536,12 +587,14 @@
     else if (!g.alumnos.length) body = `<div class="empty">El grupo ${esc(g.nombre)} no tiene alumnos. <button class="btn sm" data-act="go" data-tab="config">Añadir alumnos</button></div>`;
     else if (!p.preguntas.length) body = `<div class="empty">La prueba no tiene preguntas. <button class="btn sm" data-act="goPrueba" data-id="${p.id}">Definir preguntas</button></div>`;
     else body = gridCalificar(p, g);
+    const avisoSuma = avisosPrueba(p).filter((a) => a.id === 'suma');
 
     return `<div class="card">
       <div class="toolbar">
         <div class="picker">${selPrueba}${selGrupo}</div>
         ${modo}
       </div>
+      ${avisosHtml(p, avisoSuma)}
       ${body}
       <p class="small muted" style="margin-top:10px">${p.modo === 'global'
         ? `Nota sobre ${fmt(p.sobre, p.sobre % 1 ? 2 : 0)} (se cambia en la prueba). Se aplica a todos los criterios de la prueba.`
@@ -1014,7 +1067,22 @@
     },
     selPrueba: (d) => { ui.pruebaId = d.id; render(); },
     newPrueba,
-    goCalificar: (d) => { ui.calPruebaId = d.id; go('calificar'); },
+    goCalificar: (d) => preCalificar(pruebaById(d.id)),
+    calificarIgual: (d) => {
+      const p = pruebaById(d.id);
+      if (sumaDescuadrada(p)) { p.sumaAceptada = firmaSuma(p); save(); } // no volver a preguntar mientras no cambie
+      closeModal(); ui.calPruebaId = p.id; go('calificar');
+    },
+    ajustarYCalificar: (d) => {
+      const p = pruebaById(d.id);
+      ajustarSobre(p); closeModal(); ui.calPruebaId = p.id; go('calificar');
+      toast(`Ahora se califica sobre ${n2(p.sobre)}`);
+    },
+    ajustarSobre: (d) => {
+      const p = pruebaById(d.id);
+      ajustarSobre(p); render();
+      toast(`Ahora se califica sobre ${n2(p.sobre)}`);
+    },
     goPrueba: (d) => { ui.pruebaId = d.id; go('pruebas'); },
     dupPrueba: (d) => {
       const p = pruebaById(d.id);

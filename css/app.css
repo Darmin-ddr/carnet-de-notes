@@ -427,3 +427,12 @@ select {
 select option, select optgroup { background: var(--card); color: var(--ink); }
 /* En la tabla de notas las casillas son más bajas que el resto de campos */
 table.grid td.in input { line-height: normal; }
+
+/* ---------- Avisos de la prueba ---------- */
+.avisos { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.aviso { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; background: var(--ambre-soft); border: 1px solid color-mix(in srgb, var(--ambre) 35%, transparent); font-size: .88rem; color: var(--ink); }
+.aviso > div { flex: 1; }
+.aviso-ico { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: var(--ambre); color: #fff; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; }
+.aviso .btn { flex: 0 0 auto; }
+.okmark { color: var(--vert); font-weight: 800; }
+@media (max-width: 560px) { .aviso { flex-wrap: wrap; } .aviso .btn { margin-left: 32px; } }
