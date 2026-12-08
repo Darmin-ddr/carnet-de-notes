@@ -5,6 +5,12 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.8.0 — 2026-12-08
+
+- En **Resultados** salen siempre **todos los criterios** de la materia. Los que aún no aparecen en ninguna prueba se ven atenuados y con «–», como recordatorio.
+- Debajo de la tabla, la lista de **criterios sin evaluar**. En la nota final aparece como aviso: si hay que valorarlos todos, falta alguna prueba que los incluya.
+- Las casillas sin nota muestran «–». Los criterios sin evaluar **no cuentan** en la nota (no son un 0).
+
 ## 1.7.1 — 2026-12-08
 
 - Los puntos se comparan con **2 decimales**: tres preguntas de 3,333 ya cuentan como una prueba sobre 10, sin aviso.

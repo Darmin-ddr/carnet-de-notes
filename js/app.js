@@ -720,35 +720,59 @@
   function tablaEval(g, ev) {
     const marco = marcoDeGrupo(g);
     const res = g.alumnos.map((a) => ({ a, r: evalResult(a.id, g.id, ev) }));
-    const codes = sortedCrits(marco).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
+    // Se muestran todos los criterios de la materia; los no evaluados, atenuados y con «–»
+    const all = sortedCrits(marco).map((c) => c.code);
+    const evaluado = new Set(all.filter((c) => res.some((x) => x.r.crits[c])));
     const nPruebas = pruebasDe(g.id, ev).length;
-    if (!codes.length) {
+    if (!evaluado.size) {
       return `<div class="empty">Todavía no hay notas en la ${EVAL_NAME[ev]} para ${esc(g.nombre)}.${nPruebas ? '' : ' No hay pruebas asignadas a este grupo en esta evaluación.'}</div>`;
     }
-    const head = `<tr><th class="name">Alumno/a</th>${codes.map((c) => `<th title="${esc(critByCode(marco, c)?.desc || '')}">${esc(c)}</th>`).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
+    const head = `<tr><th class="name">Alumno/a</th>${all.map((c) => thCrit(marco, c, evaluado.has(c), `Sin evaluar en ninguna prueba de la ${EVAL_NAME[ev]}`)).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
       <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
-      ${codes.map((c) => { const v = r.crits[c]?.nota; return `<td class="${gradeClass(v)}">${fmt(v)}</td>`; }).join('')}
+      ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="${gradeClass(v)}">${fmt(v)}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${fmt(r.nota)}</td>
       <td class="tot">${boletin(r.nota) ?? ''}</td></tr>`).join('');
     const avg = (vals) => { vals = vals.filter((v) => v != null); return vals.length ? fmt(vals.reduce((s, v) => s + v, 0) / vals.length) : ''; };
-    const foot = `<tr><td class="name">Media del grupo</td>${codes.map((c) => `<td>${avg(res.map((x) => x.r.crits[c]?.nota))}</td>`).join('')}<td>${avg(res.map((x) => x.r.nota))}</td><td></td></tr>`;
+    const foot = `<tr><td class="name">Media del grupo</td>${all.map((c) => evaluado.has(c) ? `<td>${avg(res.map((x) => x.r.crits[c]?.nota))}</td>` : tdVacio(false)).join('')}<td>${avg(res.map((x) => x.r.nota))}</td><td></td></tr>`;
     return `<div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
+      ${critsSinEvaluar(all.filter((c) => !evaluado.has(c)), false)}
       <p class="small muted" style="margin-top:8px">${nPruebas} prueba(s) en esta evaluación · Pulsa un nombre para ver su ficha.</p>`;
+  }
+
+  // Cabecera de un criterio en Resultados (atenuada si no se ha evaluado)
+  function thCrit(marco, c, evaluado, sinEv, extra = '') {
+    const desc = critByCode(marco, c)?.desc || '';
+    const cls = [extra, evaluado ? '' : 'nocrit'].filter(Boolean).join(' ');
+    return `<th${cls ? ` class="${cls}"` : ''} title="${esc(evaluado ? desc : `${sinEv}. ${desc}`)}">${esc(c)}</th>`;
+  }
+  // Casilla sin nota: «–» (y atenuada si el criterio no se ha evaluado)
+  const tdVacio = (evaluado) => `<td class="vacio${evaluado ? '' : ' nocrit'}">–</td>`;
+
+  // Recordatorio de los criterios que no aparecen en ninguna prueba
+  function critsSinEvaluar(codes, final) {
+    if (!codes.length) return '';
+    const lista = codes.map((c) => `<b>${esc(c)}</b>`).join(', ');
+    return final
+      ? `<div class="avisos"><div class="aviso"><span class="aviso-ico" aria-hidden="true">!</span><div>${codes.length === 1 ? 'Hay <b>1 criterio sin evaluar</b>' : `Hay <b>${codes.length} criterios sin evaluar</b>`} en todo el curso: ${lista}. Si hay que valorarlos, falta alguna prueba que los incluya.</div></div></div>`
+      : `<p class="small muted" style="margin-top:8px">Sin evaluar en esta evaluación: ${lista}.</p>`;
   }
 
   function tablaFinal(g) {
     const continua = S.settings.finalMode === 'continua';
     const res = g.alumnos.map((a) => ({ a, r: finalResult(a.id, g.id) }));
-    const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code).filter((c) => res.some((x) => x.r.crits[c]));
-    const head = `<tr><th class="name">Alumno/a</th>${EVALS.map((e) => `<th>${EVAL_SHORT[e]}</th>`).join('')}${codes.map((c) => `<th class="dim" title="Nota del criterio en todo el curso">${esc(c)}</th>`).join('')}<th class="tot">Final</th><th class="tot">Boletín</th></tr>`;
+    const marco = marcoDeGrupo(g);
+    const all = sortedCrits(marco).map((c) => c.code);
+    const evaluado = new Set(all.filter((c) => res.some((x) => x.r.crits[c])));
+    const head = `<tr><th class="name">Alumno/a</th>${EVALS.map((e) => `<th>${EVAL_SHORT[e]}</th>`).join('')}${all.map((c) => evaluado.has(c) ? `<th class="dim" title="Nota del criterio en todo el curso">${esc(c)}</th>` : thCrit(marco, c, false, 'Sin evaluar en ninguna prueba del curso', 'dim')).join('')}<th class="tot">Final</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
       <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
       ${EVALS.map((e) => `<td class="${gradeClass(r.evs[e].nota)}">${fmt(r.evs[e].nota)}</td>`).join('')}
-      ${codes.map((c) => `<td class="dim">${fmt(r.crits[c]?.nota)}</td>`).join('')}
+      ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="dim">${fmt(v)}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${fmt(r.nota)}</td><td class="tot">${boletin(r.nota) ?? ''}</td></tr>`).join('');
     const w = S.settings.evalWeights;
     return `<div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+      ${evaluado.size ? critsSinEvaluar(all.filter((c) => !evaluado.has(c)), true) : ''}
       <p class="small muted" style="margin-top:8px">${continua
         ? 'Cálculo de la nota final: evaluación continua, con todos los criterios y pruebas del curso.'
         : `Cálculo de la nota final: media de las evaluaciones (pesos ${w[1]} · ${w[2]} · ${w[3]}).`} Se cambia en Ajustes.</p>`;

@@ -436,3 +436,8 @@ table.grid td.in input { line-height: normal; }
 .aviso .btn { flex: 0 0 auto; }
 .okmark { color: var(--vert); font-weight: 800; }
 @media (max-width: 560px) { .aviso { flex-wrap: wrap; } .aviso .btn { margin-left: 32px; } }
+
+/* ---------- Resultados: criterios sin nota ---------- */
+table.grid td.vacio { color: var(--ink-3); }
+table.grid th.nocrit, table.grid td.nocrit { background: var(--foot); color: var(--ink-3); font-weight: 400; }
+table.grid thead th.nocrit { font-style: italic; font-weight: 400; color: var(--ink-3); }
