@@ -304,6 +304,7 @@
     const app = $('#app');
     const views = { pruebas: viewPruebas, calificar: viewCalificar, resultados: viewResultados, config: viewConfig };
     app.innerHTML = (views[ui.tab] || viewPruebas)();
+    if (ui.tab === 'config' && ui.cfgTab === 'datos') fillPersistStatus();
     renderBackupBadge();
   }
 
@@ -831,7 +832,17 @@
   // ---- Datos y copias ----
   function cfgDatos() {
     const last = S.lastBackup ? new Date(S.lastBackup).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : null;
+    const ins = window.Instalar ? Instalar.estado() : { instalada: false, puedePrompt: false, ios: false, plataforma: 'escritorio' };
     return `<div class="card narrow stack">
+      <div>
+        <h3>Instalar como aplicación</h3>
+        ${ins.instalada
+          ? `<p class="small"><span class="ok-dot"></span> <b>Estás usando la app instalada.</b> Ábrela siempre desde su icono.</p>`
+          : `<p class="small">Instalada tiene su propio icono, funciona sin conexión y <b>protege mejor los datos</b>: ${ins.ios ? 'en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps de la pantalla de inicio.' : 'el navegador no los borra al hacer limpieza de espacio.'}</p>
+             <div class="row"><button class="btn primary" data-act="instalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button></div>`}
+        <p class="small muted" id="persist-status" style="margin-top:8px"></p>
+      </div>
+      <hr class="sep">
       <div>
         <h3>Copia de seguridad</h3>
         <p class="small">Los datos se guardan <b>solo en este dispositivo</b> (no se suben a internet). Guarda una copia a menudo, y úsala también para pasar los datos del ordenador al móvil o al revés.</p>
@@ -960,6 +971,7 @@
     ficha: (d) => showFicha(d.id),
     closeModal: () => closeModal(),
     closePopover: () => closePopover(true),
+    instalar: () => instalar(),
     critInfo: (d, el) => { const m = marcoById(d.m); if (m) openPopover(el, critInfoHtml(m, pruebaById(d.p))); },
     print: () => window.print(),
     exportXlsx: () => exportXlsx(),
@@ -1404,6 +1416,65 @@
   }
 
   /* =========================================================
+   * Instalación
+   * ========================================================= */
+  function updateInstallBtn() {
+    const btn = $('#install-btn');
+    if (!btn) return;
+    const st = window.Instalar ? Instalar.estado() : null;
+    btn.hidden = !(st && !st.instalada && (st.puedePrompt || st.ios));
+  }
+
+  async function instalar() {
+    const st = window.Instalar ? Instalar.estado() : null;
+    if (st && st.puedePrompt) {
+      const r = await Instalar.prompt();
+      if (r === 'accepted') toast('Instalando Carnet de notes…');
+      updateInstallBtn();
+      return;
+    }
+    showInstallHelp(st);
+  }
+
+  function showInstallHelp(st) {
+    const p = st ? st.plataforma : 'escritorio';
+    const pasos = {
+      ios: `<ol class="steps">
+          <li>Abre esta página en <b>Safari</b>.</li>
+          <li>Pulsa el botón <b>Compartir</b> <span class="kbd">⬆︎</span> (el cuadrado con una flecha, abajo en el iPhone o arriba en el iPad).</li>
+          <li>Baja y elige <b>«Añadir a pantalla de inicio»</b>.</li>
+          <li>Pulsa <b>«Añadir»</b>. A partir de ahora, ábrela siempre desde ese icono.</li>
+        </ol>
+        <p class="hint" style="background:var(--ambre-soft);color:var(--ink)"><b>Importante:</b> en iPhone y iPad la app instalada <b>no comparte los datos con Safari</b>. Si ya tienes grupos o notas aquí, antes de instalarla ve a <i>Ajustes → Datos y copias → Guardar copia</i>, y después, en la app instalada, usa <i>Cargar copia</i>.</p>`,
+      android: `<ol class="steps">
+          <li>Abre esta página en <b>Chrome</b>.</li>
+          <li>Pulsa el menú <span class="kbd">⋮</span> (arriba a la derecha).</li>
+          <li>Elige <b>«Instalar aplicación»</b> o <b>«Añadir a pantalla de inicio»</b>.</li>
+        </ol>
+        <p class="small muted">Tus datos siguen ahí: en Android la app instalada usa los mismos datos que el navegador.</p>`,
+      escritorio: `<ol class="steps">
+          <li>Abre esta página en <b>Chrome</b> o <b>Edge</b> (Firefox no permite instalar webs).</li>
+          <li>Pulsa el icono de instalar <span class="kbd">⊕</span> a la derecha de la barra de direcciones, o en el menú: <i>Guardar y compartir → Instalar</i> (Chrome) o <i>Aplicaciones → Instalar este sitio</i> (Edge).</li>
+        </ol>
+        <p class="small muted">Tus datos siguen ahí: la app instalada usa los mismos datos que el navegador.</p>`
+    };
+    openModal(`<header><h2>Instalar como aplicación</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <p class="small">Instalada, Carnet de notes tiene su propio icono, funciona sin conexión y el sistema no borra sus datos al hacer limpieza.</p>
+      ${pasos[p] || pasos.escritorio}`);
+  }
+
+  async function fillPersistStatus() {
+    const el = $('#persist-status');
+    if (!el || !navigator.storage || !navigator.storage.persisted) return;
+    try {
+      const ok = await navigator.storage.persisted();
+      el.innerHTML = ok
+        ? '<span class="ok-dot"></span> El navegador ha marcado los datos de la app como <b>protegidos</b> (no los borra para liberar espacio).'
+        : 'El navegador todavía no ha marcado los datos como protegidos. Instalar la app y guardar copias de vez en cuando es la mejor garantía.';
+    } catch (e) { /* nada */ }
+  }
+
+  /* =========================================================
    * Modal
    * ========================================================= */
   function openModal(html) {
@@ -1483,6 +1554,8 @@
   });
   document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
   window.addEventListener('resize', positionPopover);
+  document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'datos') render(); });
+  window.addEventListener('load', updateInstallBtn); // pwa.js se carga después de app.js
   window.addEventListener('scroll', () => { if (popAnchor && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
   document.addEventListener('focusin', (e) => {
     if (e.target.matches('#calgrid input')) e.target.select();

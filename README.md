@@ -28,7 +28,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
 - **Copia de seguridad** en un archivo, que sirve también para pasar los datos del ordenador al móvil.
-- **Funciona sin conexión** y se actualiza sola cuando hay una versión nueva.
+- **Se instala como una app** (botón *Instalar*) y **funciona sin conexión**; se actualiza sola cuando hay una versión nueva.
 - **Modo claro y oscuro**, automático o a elegir.
 - **Datos de ejemplo** para probarla sin tocar nada tuyo.
 
@@ -38,13 +38,14 @@ Todo se guarda **en el dispositivo** donde usas la app (en el almacenamiento del
 
 Eso tiene una consecuencia: **el móvil y el ordenador no se sincronizan solos**, y si borras los datos del navegador se pierden. Por eso conviene guardar una copia de vez en cuando (*Ajustes → Datos y copias → Guardar copia*). La app te recuerda arriba cuándo fue la última. Con esa copia puedes pasar todo a otro dispositivo con *Cargar copia*.
 
-## Instalarla como app
+## Instálala (recomendado)
 
-- **Android (Chrome):** abre el enlace y pulsa *Instalar app* (o menú ⋮ → *Añadir a pantalla de inicio*).
-- **iPhone / iPad (Safari):** botón *Compartir* → *Añadir a pantalla de inicio*.
-- **Ordenador (Chrome o Edge):** icono de instalar en la barra de direcciones.
+Instalada, se abre como una app normal, funciona sin conexión y **sus datos están más protegidos**: en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps añadidas a la pantalla de inicio.
 
-Instalada, se abre como una app normal y funciona sin conexión.
+La app muestra un botón **Instalar** arriba mientras no esté instalada (y las instrucciones en *Ajustes → Datos y copias*):
+
+- **Android (Chrome)** y **ordenador (Chrome o Edge):** el botón abre directamente el diálogo de instalación.
+- **iPhone / iPad (Safari):** botón *Compartir* → *Añadir a pantalla de inicio*. Ojo: en iPhone y iPad la app instalada **no comparte los datos con Safari**; si ya tenías datos en Safari, guarda una copia antes y cárgala en la app instalada.
 
 ## Cómo se calculan las notas
 

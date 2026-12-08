@@ -60,3 +60,54 @@
   window.addEventListener('online', comprobar);
   setInterval(() => { if (document.visibilityState === 'visible') comprobar(); }, 30 * 60 * 1000);
 })();
+
+/* Instalación como aplicación.
+ * Instalada, la app tiene su propio icono, funciona sin conexión y sus datos están más
+ * protegidos: Safari (iPhone/iPad) borra los datos de las webs que no se abren en 7 días,
+ * pero no los de las apps añadidas a la pantalla de inicio.
+ *   window.Instalar.estado()  -> { instalada, puedePrompt, ios, plataforma }
+ *   window.Instalar.prompt()  -> abre el diálogo del navegador (Chrome/Edge)
+ * Avisa de los cambios con el evento 'instalar-cambio' en document. */
+(function () {
+  'use strict';
+  let diferido = null;
+  const ua = navigator.userAgent || '';
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const mq = window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
+  const instalada = () => (mq && mq.matches) || navigator.standalone === true;
+  const avisar = () => document.dispatchEvent(new CustomEvent('instalar-cambio'));
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); // lo mostramos nosotros con el botón «Instalar»
+    diferido = e;
+    avisar();
+  });
+  window.addEventListener('appinstalled', () => {
+    diferido = null;
+    try { localStorage.setItem('carnet-de-notes:instalada', '1'); } catch (e) { /* nada */ }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    avisar();
+  });
+  if (mq && mq.addEventListener) mq.addEventListener('change', avisar);
+
+  window.Instalar = {
+    estado() {
+      return {
+        instalada: instalada(),
+        puedePrompt: !!diferido,
+        ios,
+        plataforma: ios ? 'ios' : android ? 'android' : 'escritorio'
+      };
+    },
+    async prompt() {
+      if (!diferido) return 'no-disponible';
+      const e = diferido;
+      diferido = null;
+      e.prompt();
+      const r = await e.userChoice.catch(() => ({ outcome: 'dismissed' }));
+      avisar();
+      return r.outcome; // 'accepted' | 'dismissed'
+    }
+  };
+})();
