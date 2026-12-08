@@ -371,6 +371,21 @@
     </div>`;
   }
 
+  // Desplegable de grupos (agrupados por ciclo si hay varios)
+  function grupoSelect(ch, grupos, selId) {
+    const porMarco = {};
+    grupos.forEach((g) => { const m = marcoDeGrupo(g); (porMarco[m.id] = porMarco[m.id] || { m, gs: [] }).gs.push(g); });
+    const orden = (m) => S.marcos.indexOf(m);
+    const blocks = Object.values(porMarco).sort((a, b) => orden(a.m) - orden(b.m));
+    blocks.forEach((b) => b.gs.sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true })));
+    grupos = blocks.flatMap((b) => b.gs);
+    const opt = (g) => `<option value="${g.id}" ${g.id === selId ? 'selected' : ''}>${esc(g.nombre)} (${g.alumnos.length})</option>`;
+    const inner = blocks.length > 1
+      ? blocks.map((b) => `<optgroup label="${esc(marcoCorto(b.m))}">${b.gs.map(opt).join('')}</optgroup>`).join('')
+      : grupos.map(opt).join('');
+    return `<select data-ch="${ch}" aria-label="Grupo">${inner}</select>`;
+  }
+
   function fechaCorta(f) {
     const [y, m, d] = f.split('-');
     return d && m ? `${d}/${m}/${y.slice(2)}` : f;
@@ -422,10 +437,14 @@
       </div>
       <div>
         <div class="field" style="margin-bottom:6px">Grupos que la hacen ${marco ? `<span class="pill grey">${esc(marco.nombre)}</span>` : ''}</div>
-        <div class="checks">${S.grupos.map((g) => {
-          const other = marco && marcoDeGrupo(g).id !== marco.id;
-          return `<label class="${other ? 'muted' : ''}" title="${other ? 'Este grupo usa otros criterios (' + esc(marcoDeGrupo(g).nombre) + ')' : ''}"><input type="checkbox" ${p.grupos.includes(g.id) ? 'checked' : ''} ${other ? 'disabled' : ''} data-ch="pGrupo" data-id="${g.id}"> ${esc(g.nombre)}</label>`;
-        }).join('')}</div>
+        ${(() => {
+          // Con un ciclo ya elegido, solo se muestran sus grupos (los demás no se pueden mezclar)
+          const lista = [...S.grupos].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true }));
+          const visibles = marco ? lista.filter((g) => marcoDeGrupo(g).id === marco.id) : lista;
+          const ocultos = lista.length - visibles.length;
+          return `<div class="checks">${visibles.map((g) => `<label><input type="checkbox" ${p.grupos.includes(g.id) ? 'checked' : ''} data-ch="pGrupo" data-id="${g.id}"> ${esc(g.nombre)}</label>`).join('')}</div>
+            ${ocultos ? `<p class="small muted" style="margin-top:6px">${ocultos} grupo(s) de otro ciclo no se muestran: una prueba solo puede ser de un ciclo.</p>` : ''}`;
+        })()}
         ${marco ? '' : '<p class="hint" style="margin-top:8px">Marca al menos un grupo: los criterios disponibles dependen de su curso.</p>'}
       </div>
     </div>
@@ -466,7 +485,7 @@
       return ps.length ? `<optgroup label="${EVAL_NAME[e]}">${ps.map((x) => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.nombre || 'Sin nombre')}</option>`).join('')}</optgroup>` : '';
     }).join('')}</select>`;
     const selGrupo = p.grupos.length > 1
-      ? `<div class="seg">${p.grupos.map((gid) => `<button class="${gid === ui.calGrupoId ? 'on' : ''}" data-act="calGrupo" data-id="${gid}">${esc(grupoById(gid)?.nombre || '?')}</button>`).join('')}</div>`
+      ? grupoSelect('calGrupo', p.grupos.map(grupoById).filter(Boolean), ui.calGrupoId)
       : g ? `<span class="pill grey">${esc(g.nombre)}</span>` : '';
     const modo = `<div class="seg" title="Cómo introducir las notas de esta prueba">
         <button class="${p.modo !== 'global' ? 'on' : ''}" data-act="setModo" data-modo="preguntas">Por preguntas</button>
@@ -479,8 +498,8 @@
     else body = gridCalificar(p, g);
 
     return `<div class="card">
-      <div class="row between" style="margin-bottom:12px">
-        <div class="row">${selPrueba}${selGrupo}</div>
+      <div class="toolbar">
+        <div class="picker">${selPrueba}${selGrupo}</div>
         ${modo}
       </div>
       ${body}
@@ -584,16 +603,19 @@
     const g = grupoById(ui.resGrupoId);
     const ev = ui.resEval;
 
-    const head = `<div class="row between noprint" style="margin-bottom:12px">
-      <div class="row">
-        <div class="seg">${S.grupos.map((x) => `<button class="${x.id === g.id ? 'on' : ''}" data-act="resGrupo" data-id="${x.id}">${esc(x.nombre)}</button>`).join('')}</div>
+    const head = `<div class="noprint">
+      <div class="toolbar">
+        <div class="picker">${grupoSelect('resGrupo', S.grupos, g.id)}</div>
+        <div class="row">
+          <button class="btn" data-act="print">Imprimir</button>
+          <button class="btn primary" data-act="exportXlsx">Exportar a Excel</button>
+        </div>
+      </div>
+      <div class="toolbar">
         <div class="seg">${[...EVALS, 'F'].map((e) => `<button class="${String(e) === String(ev) ? 'on' : ''}" data-act="resEval" data-ev="${e}">${EVAL_SHORT[e]}</button>`).join('')}</div>
       </div>
-      <div class="row">
-        <button class="btn sm" data-act="print">Imprimir</button>
-        <button class="btn sm primary" data-act="exportXlsx">Exportar a Excel</button>
-      </div>
-    </div>`;
+    </div>
+    <h3 class="printonly">${esc(g.nombre)} · ${ev === 'F' ? 'Final' : EVAL_NAME[ev]}</h3>`;
 
     if (!g.alumnos.length) return `<div class="card">${head}<div class="empty">Este grupo no tiene alumnos.</div></div>`;
     return `<div class="card">${head}${ev === 'F' ? tablaFinal(g) : tablaEval(g, ev)}</div>`;
@@ -713,7 +735,7 @@
         <div class="card">
           <h2>Criterios de evaluación</h2>
           <p class="small muted">Cada grupo usa los criterios de su ciclo. Los oficiales son los del currículo de Aragón (Orden ECD/1172/2022); puedes concretar su redacción como en tu programación. El <b>peso</b> indica cuánto cuenta cada criterio en la nota de la evaluación (todos 1 = media simple).</p>
-          <div class="seg" style="margin:6px 0 10px;flex-wrap:wrap">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
+          <div class="seg wrap" style="margin:6px 0 10px">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
           <p class="small"><b>${esc(cm.nombre)}</b>${cm.region ? ' · ' + esc(cm.region) : ''} · ${cm.criterios.length} criterios · ${enUso(cm)} grupo(s)</p>
           <table class="ctable"><thead><tr><th>Código</th><th>Descripción</th><th>Peso</th><th></th></tr></thead><tbody>${critRows}</tbody></table>
           <div class="row" style="margin-top:10px">
@@ -979,6 +1001,8 @@
       q.max = v; save(); render();
     },
     calPrueba: (el) => { ui.calPruebaId = el.value; render(); },
+    calGrupo: (el) => { ui.calGrupoId = el.value; render(); },
+    resGrupo: (el) => { ui.resGrupoId = el.value; render(); },
     gNombre: (el) => { if (el.value.trim()) { grupoById(el.dataset.id).nombre = el.value.trim(); save(); } },
     gMarco: (el) => {
       const g = grupoById(el.dataset.id);
