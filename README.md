@@ -112,3 +112,9 @@ Además, la app carga siempre *primero de la red* (si no responde en 3 s, usa la
 La renovación de la caché no depende del número de versión: se hace sola en cada publicación. Si se añade un archivo nuevo, hay que añadirlo a `ASSETS` en `sw.js` y a la copia del workflow.
 
 **Mismo dominio que otras apps.** Todas las apps de la cuenta comparten `darmin-ddr.github.io` y, por tanto, almacenamiento: las claves de `localStorage` llevan el prefijo `carnet-de-notes:` y las cachés `carnet-`.
+
+## Licencia
+
+El código se publica con licencia [MIT](LICENSE): se puede usar, copiar y adaptar libremente (por ejemplo, para otra asignatura o comunidad), manteniendo el aviso de copyright.
+
+Los textos de los criterios de evaluación de `js/curriculo.js` son normativa oficial (Orden ECD/1172/2022 del Gobierno de Aragón) y, como tales, no están sujetos a derechos de autor (art. 13 de la Ley de Propiedad Intelectual); la licencia MIT no se aplica a ellos.
