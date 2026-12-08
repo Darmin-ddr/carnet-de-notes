@@ -32,6 +32,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Se instala como una app** (botón *Instalar*) y **funciona sin conexión**; se actualiza sola cuando hay una versión nueva.
 - **Modo claro y oscuro**, automático o a elegir.
 - **Novedades** de cada versión, pulsando el número de versión junto al título ([historial completo](CHANGELOG.md)).
+- **Guía de inicio** la primera vez que se abre: instalarla, ponerle contraseña y guardar copias, y por qué importa.
 - **Datos de ejemplo** para probarla sin tocar nada tuyo.
 
 ## Tus datos

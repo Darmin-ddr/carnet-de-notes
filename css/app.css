@@ -441,3 +441,13 @@ table.grid td.in input { line-height: normal; }
 table.grid td.vacio { color: var(--ink-3); }
 table.grid th.nocrit, table.grid td.nocrit { background: var(--foot); color: var(--ink-3); font-weight: 400; }
 table.grid thead th.nocrit { font-style: italic; font-weight: 400; color: var(--ink-3); }
+
+/* ---------- Guía de primera apertura ---------- */
+.guia { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.guia-paso { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.guia-paso h3 { font-size: 1rem; }
+.guia-paso p { margin: 4px 0 0; }
+.guia-n { flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--bleu); color: var(--on-accent); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.guia-paso.ok { background: var(--vert-soft); border-color: transparent; }
+.guia-paso.ok .guia-n { background: var(--vert); }
+.guia-hecho { font-size: .75rem; font-weight: 700; color: var(--vert); margin-left: 6px; }

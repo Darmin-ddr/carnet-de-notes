@@ -959,6 +959,7 @@
           : `<p class="small">Instalada tiene su propio icono, funciona sin conexión y <b>protege mejor los datos</b>: ${ins.ios ? 'en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps de la pantalla de inicio.' : 'el navegador no los borra al hacer limpieza de espacio.'}</p>
              <div class="row"><button class="btn primary" data-act="instalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button></div>`}
         <p class="small muted" id="persist-status" style="margin-top:8px"></p>
+        <p class="small" style="margin-top:6px"><button class="linkbtn" data-act="verGuia">Ver la guía de inicio</button>: por qué instalarla, ponerle contraseña y guardar copias.</p>
       </div>
       <hr class="sep">
       <div>
@@ -1163,6 +1164,13 @@
     closeModal: () => closeModal(),
     closePopover: () => closePopover(true),
     instalar: () => instalar(),
+    guiaInstalar: async () => {
+      const st = window.Instalar ? Instalar.estado() : null;
+      if (st && st.puedePrompt) { await instalar(); showGuia(); } else showInstallHelp(st);
+    },
+    guiaPassword: () => { closeModal(); actions.goCfg({ t: 'seguridad' }); },
+    guiaCopias: () => { closeModal(); actions.goCfg({ t: 'datos' }); },
+    verGuia: () => showGuia(),
     novedades: () => abrirNovedades(),
     critInfo: (d, el) => { const m = marcoById(d.m); if (m) openPopover(el, critInfoHtml(m, pruebaById(d.p))); },
     print: () => window.print(),
@@ -1447,6 +1455,7 @@
     document.body.classList.remove('locked');
     ultimaActividad = Date.now();
     render();
+    setTimeout(maybeGuia, 300);
   }
 
   function bloquear() {
@@ -1970,6 +1979,52 @@
   }
 
   /* =========================================================
+   * Guía de primera apertura: instalar, contraseña y copias
+   * Sale una sola vez (también a quien ya usaba la app), salvo que ya esté todo hecho.
+   * ========================================================= */
+  const GUIA_KEY = KEY + ':guia';
+  const copiaReciente = () => !!(S && S.lastBackup && Date.now() - S.lastBackup < 30 * 86400000);
+
+  function maybeGuia() {
+    if (!S || !$('#modal').hidden) return;
+    try {
+      if (localStorage.getItem(GUIA_KEY)) return;
+      localStorage.setItem(GUIA_KEY, String(Date.now()));
+    } catch (e) { return; }
+    const ins = window.Instalar ? Instalar.estado() : { instalada: false };
+    const hayDatos = S.grupos.length || S.pruebas.length;
+    if (ins.instalada && CLAVE && (copiaReciente() || !hayDatos)) return; // ya está todo hecho
+    showGuia();
+  }
+
+  function showGuia() {
+    if (!S) return;
+    const ins = window.Instalar ? Instalar.estado() : { instalada: false, puedePrompt: false, ios: false, plataforma: 'escritorio' };
+    const hayDatos = S.grupos.length || S.pruebas.length;
+    const paso = (n, ok, titulo, texto, boton) => `<li class="guia-paso${ok ? ' ok' : ''}">
+        <div class="guia-n" aria-hidden="true">${ok ? '✓' : n}</div>
+        <div><h3>${titulo}${ok ? ' <span class="guia-hecho">Hecho</span>' : ''}</h3>${texto}${!ok && boton ? `<div class="row" style="margin-top:8px">${boton}</div>` : ''}</div>
+      </li>`;
+    const porQue = ins.ios
+      ? 'En iPhone y iPad, <b>Safari borra los datos de las webs que no se abren en 7 días</b>: bastan unas vacaciones para perder todas las notas. Los de las apps de la pantalla de inicio no los borra.'
+      : 'Sin instalar, las notas viven en los datos del navegador: <b>se pierden si se borran el historial o las cookies</b>, y el navegador puede vaciarlos por su cuenta cuando le falta espacio.';
+    const antes = ins.ios && !ins.instalada
+      ? '<p class="small"><b>Hazlo antes de meter datos:</b> la app instalada no ve lo que hayas hecho en Safari.</p>' : '';
+    openModal(`<header><h2>Antes de empezar</h2><button class="btn ghost" data-act="closeModal" aria-label="Cerrar">✕</button></header>
+      <p class="small">Las notas se guardan <b>solo en este dispositivo</b>: no hay cuentas, ni servidor, ni copia en la nube. Por eso son privadas, pero también por eso <b>cuidarlas depende de ti</b>. Son tres pasos y un par de minutos:</p>
+      <ol class="guia">
+        ${paso(1, ins.instalada, 'Instala la app', `<p class="small">${porQue} Instalada, además, tiene su propio icono y funciona sin conexión.</p>${antes}`,
+          `<button class="btn primary sm" data-act="guiaInstalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button>`)}
+        ${paso(2, !!CLAVE, 'Ponle una contraseña', '<p class="small">Son notas de alumnos menores: <b>datos personales protegidos</b>. Con contraseña se guardan cifradas, en el dispositivo y en las copias, y nadie que coja el ordenador o el móvil puede verlas. La app se bloquea sola tras un rato sin usarla.</p>',
+          '<button class="btn primary sm" data-act="guiaPassword">Poner contraseña</button>')}
+        ${paso(3, copiaReciente(), 'Guarda copias de seguridad', '<p class="small">Si el dispositivo se pierde, se rompe o se borran sus datos, <b>la copia es lo único que queda</b>. Guarda una cada semana, y siempre al cerrar una evaluación, en un sitio fuera del dispositivo (tu Drive, el correo, un USB). Arriba verás cuándo fue la última. La copia sirve también para pasar las notas del ordenador al móvil.</p>',
+          hayDatos ? '<button class="btn sm" data-act="guiaCopias">Ir a las copias</button>' : '')}
+      </ol>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" data-act="closeModal">Entendido</button></div>
+      <p class="small muted" style="margin-top:6px;text-align:right">Puedes volver a verla en <i>Ajustes → Datos y copias</i>.</p>`);
+  }
+
+  /* =========================================================
    * Modal
    * ========================================================= */
   function openModal(html) {
@@ -2076,6 +2131,7 @@
   if (!sobreGuardado()) S = load() || defaultState();
   render();
   initVersion();
+  setTimeout(maybeGuia, 300);
 
   // Exponer para pruebas/depuración
   window.Carnet = {
