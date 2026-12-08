@@ -26,12 +26,22 @@ Para pasar datos entre ordenador y móvil, o como copia de seguridad: *Ajustes �
 Settings → Pages → *Deploy from a branch* → `main` / `(root)`.
 Es una web estática: no hay que compilar nada.
 
+## Actualizaciones y modo sin conexión
+
+Misma estrategia que Capitalia y By Heart: *primero la red*. Cada vez que se abre, la app intenta
+descargar la última versión de GitHub Pages (sin pasar por la caché del navegador). Si no hay
+conexión o el servidor no responde en 3 s, usa la copia guardada en el dispositivo.
+El service worker se actualiza solo, sin avisos.
+
+Todas las apps de la cuenta comparten dominio en GitHub Pages (y por tanto almacenamiento):
+las claves de `localStorage` llevan el prefijo `carnet-de-notes:` y las cachés `carnet-`.
+
 ## Publicar una actualización
 
 1. Hacer los cambios.
-2. **Subir el número de versión** en `js/version.js` (si no, la app instalada no se entera).
+2. Subir el número de versión en `js/version.js` (renueva entera la copia sin conexión; se ve en *Ajustes*).
 3. Si se añade un archivo nuevo, añadirlo a la lista `ASSETS` de `sw.js`.
-4. `git push`. Al abrir la app, aparecerá «Hay una versión nueva → Actualizar».
+4. `git push`. La próxima vez que se abra la app con conexión, ya será la versión nueva.
 
 ## Probar en local
 
