@@ -5,6 +5,14 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.10.0 — 2026-12-09
+
+- **Más formas de pasar la nota a entero** en el boletín: redondear (desde ,50), **académico** (desde ,75), truncar, **siempre hacia arriba** y **personalizado** (eliges a partir de qué decimal se sube, por ejemplo 0,60). Se aplica a la nota con 2 decimales que ves en pantalla.
+- **Una regla para cada evaluación y otra para la nota final** (*Ajustes → Cálculo de notas*). Por ejemplo: las evaluaciones truncan y la final siempre sube.
+- Elige **qué nota de cada evaluación pasa a la final**: la exacta o la del boletín.
+- En **Resultados**, pulsa cualquier nota para ver **de dónde sale**: las pruebas y preguntas de cada criterio, los criterios de cada evaluación, las evaluaciones de la final y la regla del boletín, con la cuenta hecha.
+- Los ajustes que tenías se mantienen: si truncabas, ahora truncan todas las evaluaciones y la final.
+
 ## 1.9.0 — 2026-12-08
 
 - **Guía «Antes de empezar»** la primera vez que se abre la app: por qué hay que **instalarla** (Safari en iPhone y iPad borra los datos de las webs que no se abren en 7 días; otros navegadores, al borrar el historial o cuando falta espacio), por qué ponerle **contraseña** (son datos personales de menores) y por qué guardar **copias de seguridad** (no hay nube). Cada paso tiene su botón y se marca ✓ cuando ya está hecho.

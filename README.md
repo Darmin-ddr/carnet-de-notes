@@ -24,7 +24,8 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Criterios oficiales de Aragón** para Francés de ESO, por ciclos: 1º y 2º (15 criterios) y 3º y 4º (16 criterios), agrupados por competencia específica. Puedes concretar su redacción como en tu programación y volver a la oficial cuando quieras.
 - **Pesos** para cada criterio, cada prueba y cada evaluación (por defecto, todos pesan igual).
 - **Dos formas de sacar la nota final**: media de las tres evaluaciones o evaluación continua con todos los criterios del curso.
-- **Nota del boletín** redondeada o truncada.
+- **Nota del boletín** con la regla que elijas, distinta para cada evaluación y para la final: redondear (desde ,50), académico (desde ,75), truncar, siempre hacia arriba o desde el decimal que quieras. A la final puede pasar la nota exacta de cada evaluación o la del boletín.
+- **Pulsa una nota** en Resultados para ver de dónde sale, con la cuenta hecha.
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
 - **Contraseña opcional** que cifra los datos y las copias, con bloqueo automático.
@@ -58,7 +59,8 @@ La app muestra un botón **Instalar** arriba mientras no esté instalada (y las 
 - **Preguntas en blanco**: si el alumno tiene alguna nota en la prueba, cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.
 - **Un criterio en una evaluación** = media de sus notas en las pruebas de esa evaluación, ponderada por el peso de cada prueba.
 - **Nota de la evaluación** = media de los criterios evaluados, ponderada por el peso de cada criterio.
-- **Nota final** = media ponderada de las evaluaciones, o bien (evaluación continua) la misma cuenta con todas las pruebas del curso.
+- **Nota final** = media ponderada de las evaluaciones (con su nota exacta o la de su boletín, a elegir), o bien (evaluación continua) la misma cuenta con todas las pruebas del curso.
+- **Boletín** = la nota con 2 decimales pasada a entero con la regla de su evaluación o de la final (nunca baja de 1).
 
 ## Fuente de los criterios
 
