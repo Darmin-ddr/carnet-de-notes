@@ -1,63 +1,101 @@
 # Carnet de notes
 
-App web instalable (PWA) para evaluar por criterios (LOMLOE) en Francés:
+**Diseña tus pruebas, asigna criterios a cada pregunta y deja que las notas por criterio, por evaluación y de final de curso se calculen solas.**
 
-1. **Ajustes** – importar alumnos desde plantilla Excel, criterios de evaluación (con peso), forma de calcular la nota final y la del boletín, tema claro/oscuro.
-2. **Pruebas** – crear exámenes/trabajos: preguntas, puntos, nota máxima (sobre 10, 20…) y criterios que evalúa cada pregunta.
-3. **Calificar** – meter notas por pregunta o una nota global del examen.
-4. **Resultados** – nota por criterio, por evaluación y final; ficha de cada alumno; exportar a Excel.
+### 👉 [Abrir Carnet de notes](https://darmin-ddr.github.io/carnet-de-notes/)
 
-## Privacidad
+Funciona en el navegador del ordenador, la tableta o el móvil, y se puede instalar como una app. Gratis, sin cuentas y sin anuncios. Las notas no salen de tu dispositivo.
 
-Las notas se guardan **solo en el dispositivo** (localStorage del navegador). No se envía nada a ningún servidor.
-Para pasar datos entre ordenador y móvil, o como copia de seguridad: *Ajustes → Guardar copia / Cargar copia* (archivo `.json`).
+## Qué es
 
-## Criterios de evaluación
+Carnet de notes es una herramienta para profesorado de secundaria que evalúa por **criterios de evaluación (LOMLOE)**. Nació para la asignatura de Francés en Aragón, y trae ya cargados los criterios oficiales de *Segunda Lengua Extranjera: Francés* de ESO.
 
-Vienen incluidos los criterios oficiales de **Segunda Lengua Extranjera: Francés** del currículo de ESO de Aragón
-(Orden ECD/1172/2022, anexo II, documento [02.32] de educa.aragon.es), en `js/curriculo.js`:
+Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber qué criterios evalúa cada pregunta y pasar todo eso a una hoja de cálculo para sacar la nota de cada criterio, de cada evaluación y del curso. La app se encarga de esa parte: diseñas la prueba una vez y, al calificar, todo lo demás se calcula solo.
 
-- **1º y 2º ESO**: 15 criterios.
-- **3º y 4º ESO**: 16 criterios.
+## Cómo se usa
 
-Cada grupo usa el conjunto de su ciclo (se deduce del nombre del grupo: «4º A» → 3º y 4º ESO; se puede cambiar).
-Una prueba solo puede asignarse a grupos del mismo ciclo. Los textos se pueden concretar en *Ajustes*
-y restaurar los oficiales en cualquier momento. Para añadir otra materia o etapa, se añade un bloque a `js/curriculo.js`.
+1. **Grupos y alumnos.** Descarga la plantilla Excel, pega tus listas (por ejemplo, desde SIGAD) e impórtala. Cada grupo recibe los criterios de su ciclo según su curso.
+2. **Diseña la prueba.** Pon sus preguntas o apartados, cuántos puntos vale cada uno, sobre cuánto se califica (10, 20…) y pulsa los criterios que evalúa cada pregunta. Con el botón ⓘ ves el texto de todos los criterios.
+3. **Califica.** Una tabla con los alumnos y las preguntas: puntos de cada pregunta o, si lo prefieres, solo la nota global del examen.
+4. **Mira los resultados.** La nota de cada criterio, la de la evaluación y la final, con una ficha por alumno que explica de qué prueba sale cada nota. Se puede imprimir y exportar a Excel.
 
-## Cómo se calcula
+## Qué incluye
 
-- **Nota de una prueba en un criterio** = puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10.
-  Si el alumno tiene alguna nota en la prueba, las preguntas en blanco cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.
-  En modo *nota global*, la nota (sobre la escala de la prueba: 10, 20…) se pasa a /10 y se aplica a todos los criterios de la prueba.
-- **Criterio en una evaluación** = media (ponderada por el peso de la prueba) de sus notas en las pruebas de esa evaluación.
-- **Nota de la evaluación** = media ponderada (peso del criterio) de los criterios evaluados.
-- **Final** = media ponderada de las evaluaciones, o *evaluación continua* (todos los criterios del curso).
+- **Criterios oficiales de Aragón** para Francés de ESO, por ciclos: 1º y 2º (15 criterios) y 3º y 4º (16 criterios), agrupados por competencia específica. Puedes concretar su redacción como en tu programación y volver a la oficial cuando quieras.
+- **Pesos** para cada criterio, cada prueba y cada evaluación (por defecto, todos pesan igual).
+- **Dos formas de sacar la nota final**: media de las tres evaluaciones o evaluación continua con todos los criterios del curso.
+- **Nota del boletín** redondeada o truncada.
+- **Importar alumnos** desde una plantilla Excel o pegando una lista.
+- **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
+- **Copia de seguridad** en un archivo, que sirve también para pasar los datos del ordenador al móvil.
+- **Funciona sin conexión** y se actualiza sola cuando hay una versión nueva.
+- **Modo claro y oscuro**, automático o a elegir.
+- **Datos de ejemplo** para probarla sin tocar nada tuyo.
 
-## Publicar en GitHub Pages
+## Tus datos
 
-Settings → Pages → *Deploy from a branch* → `main` / `(root)`.
-Es una web estática: no hay que compilar nada.
+Todo se guarda **en el dispositivo** donde usas la app (en el almacenamiento del navegador). No hay servidor, cuentas ni copia en la nube: nadie más ve las notas.
 
-## Actualizaciones y modo sin conexión
+Eso tiene una consecuencia: **el móvil y el ordenador no se sincronizan solos**, y si borras los datos del navegador se pierden. Por eso conviene guardar una copia de vez en cuando (*Ajustes → Datos y copias → Guardar copia*). La app te recuerda arriba cuándo fue la última. Con esa copia puedes pasar todo a otro dispositivo con *Cargar copia*.
 
-Misma estrategia que Capitalia y By Heart: *primero la red*. Cada vez que se abre, la app intenta
-descargar la última versión de GitHub Pages (sin pasar por la caché del navegador). Si no hay
-conexión o el servidor no responde en 3 s, usa la copia guardada en el dispositivo.
-El service worker se actualiza solo, sin avisos.
+## Instalarla como app
 
-Todas las apps de la cuenta comparten dominio en GitHub Pages (y por tanto almacenamiento):
-las claves de `localStorage` llevan el prefijo `carnet-de-notes:` y las cachés `carnet-`.
+- **Android (Chrome):** abre el enlace y pulsa *Instalar app* (o menú ⋮ → *Añadir a pantalla de inicio*).
+- **iPhone / iPad (Safari):** botón *Compartir* → *Añadir a pantalla de inicio*.
+- **Ordenador (Chrome o Edge):** icono de instalar en la barra de direcciones.
 
-## Publicar una actualización
+Instalada, se abre como una app normal y funciona sin conexión.
 
-1. Hacer los cambios.
-2. Subir el número de versión en `js/version.js` (renueva entera la copia sin conexión; se ve en *Ajustes*).
-3. Si se añade un archivo nuevo, añadirlo a la lista `ASSETS` de `sw.js`.
-4. `git push`. La próxima vez que se abra la app con conexión, ya será la versión nueva.
+## Cómo se calculan las notas
 
-## Probar en local
+- **Un criterio en una prueba** = puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10 cuenta para todos sus criterios.
+- **Preguntas en blanco**: si el alumno tiene alguna nota en la prueba, cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.
+- **Un criterio en una evaluación** = media de sus notas en las pruebas de esa evaluación, ponderada por el peso de cada prueba.
+- **Nota de la evaluación** = media de los criterios evaluados, ponderada por el peso de cada criterio.
+- **Nota final** = media ponderada de las evaluaciones, o bien (evaluación continua) la misma cuenta con todas las pruebas del curso.
+
+## Fuente de los criterios
+
+Orden ECD/1172/2022, de 2 de agosto, por la que se aprueban el currículo y las características de la evaluación de la Educación Secundaria Obligatoria en la Comunidad Autónoma de Aragón (BOA de 11/08/2022). Anexo II, [Segunda Lengua Extranjera: Francés](https://educa.aragon.es/documents/20126/2773111/[02.32]+Segunda+Lengua+Extranjera,+Franc%C3%A9s.pdf/fb542c2e-7bd8-0a80-5a80-7709a445074c?t=1661254621953). Los textos están copiados literalmente en [`js/curriculo.js`](js/curriculo.js).
+
+---
+
+## Para desarrollar
+
+Es una web estática, sin compilación ni dependencias: HTML, CSS y JavaScript tal cual.
+
+| Archivo | Qué hay |
+| --- | --- |
+| `index.html` | La página. |
+| `css/app.css` | Estilos (claro y oscuro con variables CSS). |
+| `js/app.js` | La app: datos, cálculos y pantallas. |
+| `js/curriculo.js` | Criterios oficiales. Para añadir otra materia o etapa, se añade un bloque. |
+| `js/xlsx.js` | Lectura y escritura de Excel (.xlsx) sin librerías externas. |
+| `js/tema.js` | Modo claro / oscuro. |
+| `js/pwa.js` | Registro del service worker y detección de versiones nuevas. |
+| `js/version.js` | Versión de la app y marca de publicación. |
+| `sw.js` | Service worker: funcionamiento sin conexión. |
+
+### Probar en local
 
 ```
 python -m http.server 8765
 ```
-y abrir http://localhost:8765
+
+y abrir http://localhost:8765. En local la app se identifica como «copia local» y no busca actualizaciones.
+
+### Publicar
+
+Cada `git push` a `main` publica la app en GitHub Pages con el workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml). No hay que hacer nada más.
+
+**Caché y actualizaciones.** Al publicar, el workflow sustituye la marca `__BUILD__` por el commit en `index.html`, `sw.js` y `js/version.js`. Así, cada publicación:
+
+- pide los archivos con una URL nueva (`app.js?v=abc1234`), de modo que ningún navegador reutiliza una copia antigua de la caché de GitHub Pages;
+- cambia el service worker, que crea una copia sin conexión nueva y borra la anterior;
+- hace que la app, si estaba abierta en segundo plano, se recargue sola al volver a ella (con un aviso «App actualizada»). Las notas no se tocan.
+
+Además, la app carga siempre *primero de la red* (si no responde en 3 s, usa la copia guardada), como Capitalia y By Heart.
+
+Conviene subir el número de versión en `js/version.js` cuando haya cambios importantes (es el que se ve en *Ajustes*), pero la renovación de la caché no depende de ello. Si se añade un archivo nuevo, hay que añadirlo a `ASSETS` en `sw.js` y a la copia del workflow.
+
+**Mismo dominio que otras apps.** Todas las apps de la cuenta comparten `darmin-ddr.github.io` y, por tanto, almacenamiento: las claves de `localStorage` llevan el prefijo `carnet-de-notes:` y las cachés `carnet-`.

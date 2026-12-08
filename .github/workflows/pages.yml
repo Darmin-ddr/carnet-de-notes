@@ -1,0 +1,50 @@
+# Publica la app en GitHub Pages en cada push a main.
+# Antes de publicar, marca los archivos con el commit (__BUILD__ -> abc1234): así cada
+# despliegue cambia las URLs (?v=...) y el service worker, y nadie se queda con una
+# versión vieja en caché.
+# Requisito (una sola vez): Settings > Pages > Source: "GitHub Actions".
+name: Publicar en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar la web y marcarla con el commit
+        run: |
+          BUILD="$(git rev-parse --short HEAD)"
+          mkdir _site
+          cp -r index.html sw.js manifest.webmanifest css js icons _site/
+          sed -i "s/__BUILD__/${BUILD}/g" _site/index.html _site/sw.js _site/js/version.js
+          # Comprobar que se han marcado los tres archivos (app.js y pwa.js mencionan
+          # __BUILD__ a propósito, para reconocer las copias locales: no se tocan)
+          if grep -n "__BUILD__" _site/index.html _site/sw.js _site/js/version.js; then echo "Quedan marcas sin sustituir"; exit 1; fi
+          echo "Publicación ${BUILD}"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

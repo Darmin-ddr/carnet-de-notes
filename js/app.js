@@ -857,7 +857,7 @@
           <button class="btn danger" data-act="reset">Borrar todo</button>
         </div>
       </div>
-      <p class="small muted">Carnet de notes · versión ${esc(window.APP_VERSION || '')}</p>
+      <p class="small muted">Carnet de notes · versión ${esc(window.APP_VERSION || '')}${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
     </div>`;
   }
 

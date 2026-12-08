@@ -7,9 +7,10 @@
  *   - El service worker se actualiza solo (skipWaiting + clients.claim), sin avisos.
  * Las cachés llevan el prefijo "carnet-": otras apps viven en el mismo dominio de
  * GitHub Pages y comparten almacén. */
-importScripts('js/version.js');
+importScripts('js/version.js?v=__BUILD__');
 const PREFIX = 'carnet-';
-const CACHE = PREFIX + self.APP_VERSION;
+// Una caché por publicación: el workflow cambia APP_BUILD en cada despliegue
+const CACHE = PREFIX + self.APP_VERSION + '-' + self.APP_BUILD;
 const NET_TIMEOUT = 3000;
 const ASSETS = [
   './',
