@@ -5,6 +5,16 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.11.0 — 2026-12-28
+
+- **Cuánto cuenta cada criterio, por evaluación** (*Ajustes → Criterios*). Sin hacer nada, **todos cuentan igual** y el reparto se ajusta solo. Si escribes el porcentaje de algún criterio, esa evaluación pasa a ser tuya: los demás empiezan con el reparto igual y tienen que sumar 100 % (si no, la evaluación no se calcula y Resultados dice por qué). **«Todos por igual»** vuelve al reparto automático y **«Ajustar a 100 %»** corrige la suma manteniendo las proporciones. Desaparece la casilla de peso de cada criterio. **La actualización no cambia ninguna nota**: si tenías pesos distintos de 1, el reparto automático los sigue respetando (aparece «Según los pesos anteriores»), y la evaluación continua se calcula como antes mientras no escribas porcentajes.
+- **Pruebas, más ordenadas**: eliges ciclo y evaluación y ves una **tabla** con sus pruebas: grupos, criterios, alumnos calificados, **peso** (editable ahí mismo) y **peso real**, es decir, cuánto acaba contando cada prueba en la nota según sus criterios. Al pulsar una se abre su ficha, con un botón para volver. *Nueva prueba* la crea ya en ese ciclo y evaluación.
+- **Una prueba sin criterios no se puede calificar**, y si ya tenía notas, su evaluación no se calcula hasta marcarle al menos uno.
+- **Ajustar a mano el boletín** de un alumno: en Resultados, pulsa su boletín y elige otra nota, con un motivo. Queda marcada con ✎ y se exporta.
+- **Término de la calificación** junto al boletín: IN, SU, BI, NT, SB (se puede quitar en *Ajustes → Criterios*).
+- **Observaciones de cada alumno**, en su ficha o en *Ajustes → Grupos y alumnos*, con una marca 📝 junto a su nombre al calificar y en Resultados. Van cifradas con el resto si tienes contraseña y **no** salen en el Excel exportado.
+- La app **aprovecha todo el ancho** en pantallas grandes.
+
 ## 1.10.0 — 2026-12-09
 
 - **Más formas de pasar la nota a entero** en el boletín: redondear (desde ,50), **académico** (desde ,75), truncar, **siempre hacia arriba** y **personalizado** (eliges a partir de qué decimal se sube, por ejemplo 0,60). Se aplica a la nota con 2 decimales que ves en pantalla.

@@ -22,10 +22,14 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 ## Qué incluye
 
 - **Criterios oficiales de Aragón** para Francés de ESO, por ciclos: 1º y 2º (15 criterios) y 3º y 4º (16 criterios), agrupados por competencia específica. Puedes concretar su redacción como en tu programación y volver a la oficial cuando quieras.
-- **Pesos** para cada criterio, cada prueba y cada evaluación (por defecto, todos pesan igual).
+- **La nota sale siempre de los criterios.** Por defecto todos cuentan igual; si quieres, das a cada criterio su porcentaje en cada evaluación (tienen que sumar 100 %: si no, la app avisa y no calcula esa nota).
+- **Pruebas ordenadas por ciclo y evaluación**, con el **peso real** de cada una: cuánto acaba contando en la nota según sus criterios. Una prueba sin criterios no se puede calificar.
+- **Pesos** para cada prueba y cada evaluación (por defecto, todos pesan igual).
 - **Dos formas de sacar la nota final**: media de las tres evaluaciones o evaluación continua con todos los criterios del curso.
 - **Nota del boletín** con la regla que elijas, distinta para cada evaluación y para la final: redondear (desde ,50), académico (desde ,75), truncar, siempre hacia arriba o desde el decimal que quieras. A la final puede pasar la nota exacta de cada evaluación o la del boletín.
-- **Pulsa una nota** en Resultados para ver de dónde sale, con la cuenta hecha.
+- **Pulsa una nota** en Resultados para ver de dónde sale, con la cuenta hecha. Pulsando el boletín de un alumno se puede **ajustar a mano**, con su motivo (queda marcado ✎).
+- **Término de la calificación** (IN, SU, BI, NT, SB) junto al boletín.
+- **Observaciones de cada alumno** (adaptaciones, seguimiento…), con una marca 📝 junto a su nombre al calificar y en Resultados. No salen en el Excel exportado.
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
 - **Contraseña opcional** que cifra los datos y las copias, con bloqueo automático.
@@ -58,9 +62,10 @@ La app muestra un botón **Instalar** arriba mientras no esté instalada (y las 
 - **Un criterio en una prueba** = puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10 cuenta para todos sus criterios.
 - **Preguntas en blanco**: si el alumno tiene alguna nota en la prueba, cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.
 - **Un criterio en una evaluación** = media de sus notas en las pruebas de esa evaluación, ponderada por el peso de cada prueba.
-- **Nota de la evaluación** = media de los criterios evaluados, ponderada por el peso de cada criterio.
+- **Nota de la evaluación** = media de los criterios evaluados: todos por igual o, si los has escrito, según su porcentaje en esa evaluación (*Ajustes → Criterios*). Con porcentajes, no se calcula hasta que estén todos y sumen 100 %; tampoco si una prueba con notas no tiene ningún criterio.
+- **Peso real de una prueba** = la parte de la nota de la evaluación que le toca: cada criterio reparte su porcentaje entre las pruebas que lo evalúan, según el peso de cada prueba.
 - **Nota final** = media ponderada de las evaluaciones (con su nota exacta o la de su boletín, a elegir), o bien (evaluación continua) la misma cuenta con todas las pruebas del curso.
-- **Boletín** = la nota con 2 decimales pasada a entero con la regla de su evaluación o de la final (nunca baja de 1).
+- **Boletín** = la nota con 2 decimales pasada a entero con la regla de su evaluación o de la final (nunca baja de 1), salvo que se haya ajustado a mano. Con su término: IN (1-4), SU (5), BI (6), NT (7-8), SB (9-10).
 
 ## Fuente de los criterios
 

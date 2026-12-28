@@ -23,7 +23,7 @@
   --toast-bg: #1d2130;
   color-scheme: light;
   --radius: 12px;
-  --maxw: 1680px;  /* ancho máximo del contenido en ordenador */
+  --maxw: 2400px;  /* ancho máximo del contenido (solo para pantallas enormes) */
   --ctl: 36px;      /* altura de botones, campos, desplegables y selectores */
   --ctl-sm: 30px;   /* botones de icono dentro de listas */
   --shadow: 0 1px 2px rgba(20, 30, 60, .06), 0 4px 14px rgba(20, 30, 60, .05);
@@ -480,3 +480,71 @@ table.grid thead th.nocrit { font-style: italic; font-weight: 400; color: var(--
 .expl-t tr.off td { color: var(--ink-3); font-weight: 400; }
 .expl-calc { margin: 10px 0 0; padding: 8px 10px; background: var(--bleu-soft); border-radius: 8px; font-size: .85rem; line-height: 1.5; }
 .expl-calc b { color: var(--bleu); font-size: .95rem; }
+
+/* ---------- Cálculo por materia: criterios o pruebas, pesos o porcentajes (1.4.0) ---------- */
+.calcbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0 4px; background: var(--card); }
+.calcbox h3 { margin: 0 0 4px; }
+.calcbox .radio-list.sub { margin: 4px 0 0 26px; padding-left: 12px; border-left: 2px solid var(--line); }
+.pcts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
+.pcttable { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.pcttable.bad { border-color: color-mix(in srgb, var(--ambre) 55%, transparent); background: var(--ambre-soft); }
+.pcttable h4 { margin: 0; font-size: .9rem; }
+.pcttable > .row.between { margin-bottom: 4px; font-size: .85rem; font-weight: 700; }
+.pcttable table { width: 100%; border-collapse: collapse; }
+.pcttable td { padding: 3px 0; border-bottom: 1px solid var(--line); font-size: .88rem; vertical-align: middle; }
+.pcttable td .muted.small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pcttable td.pct { width: 92px; text-align: right; white-space: nowrap; }
+.pcttable td.pct input { width: 64px; text-align: right; }
+.ctable.sinpeso th:nth-child(3) { width: 40px; }
+table.grid thead th.prueba { max-width: 140px; white-space: normal; line-height: 1.2; }
+table.grid thead th.prueba small { display: block; font-weight: 400; color: var(--ink-3); }
+table.grid thead th.dim { font-weight: 400; color: var(--ink-3); }
+
+/* ---------- Boletín ajustado a mano y término (1.5.0) ---------- */
+table.grid td.ajustado { background: var(--ambre-soft); }
+.expl-calc .tachado { text-decoration: line-through; opacity: .6; }
+.ajuste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ajuste label { display: inline-flex; align-items: center; gap: 6px; }
+.ajuste input[type="text"] { flex: 1 1 140px; min-width: 0; }
+
+/* ---------- Pruebas: tabla por materia y evaluación con el peso real (1.6.0) ---------- */
+table.ptabla { width: 100%; border-collapse: collapse; }
+table.ptabla th, table.ptabla td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+table.ptabla thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); background: var(--head); }
+table.ptabla td.c-nombre .linkbtn { font-weight: 700; font-size: .95rem; text-align: left; }
+table.ptabla td.c-nombre small { display: block; color: var(--ink-3); }
+table.ptabla td.c-grupos { font-size: .85rem; color: var(--ink-2); }
+table.ptabla td.c-crits .pill { margin: 1px 0; }
+table.ptabla .c-num, table.ptabla .c-peso, table.ptabla .c-real { text-align: right; white-space: nowrap; }
+table.ptabla td.c-peso input { width: 60px; text-align: right; }
+table.ptabla td.c-real { min-width: 120px; font-weight: 700; }
+table.ptabla .barra { display: inline-block; vertical-align: middle; width: 54px; height: 6px; margin-right: 8px; border-radius: 3px; background: linear-gradient(90deg, var(--bleu) var(--w), var(--line) var(--w)); }
+table.ptabla td.c-acc { text-align: right; width: 1%; }
+.ptabla-h { margin: 14px 0 6px; font-size: .9rem; }
+.pill.warn { background: var(--ambre-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--ambre) 50%, transparent); }
+@media (max-width: 760px) {
+  table.ptabla .c-grupos, table.ptabla .c-crits, table.ptabla .barra { display: none; }
+  table.ptabla th, table.ptabla td { padding: 7px 6px; }
+}
+
+/* ---------- Observaciones de los alumnos y aprovechar pantallas anchas (1.8.0) ---------- */
+@media (min-width: 1280px) {
+  .top-inner, main { padding-left: clamp(28px, 2.5vw, 56px); padding-right: clamp(28px, 2.5vw, 56px); }
+}
+.alist { max-height: calc(100vh - 330px); min-height: 200px; }
+.alist li, .alist-h { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.alist-h { padding: 0 6px 4px 10px; font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); }
+.alist-h .muted { text-transform: none; letter-spacing: 0; }
+.alist li input { width: 100%; }
+.alist li textarea { width: 100%; min-height: var(--ctl-sm); resize: vertical; padding: 4px 8px; font-size: .88rem; line-height: 1.35;
+  border-color: transparent; background: transparent; field-sizing: content; max-height: 9em; }
+.alist li textarea:hover, .alist li textarea:focus { border-color: var(--line); background: var(--card); }
+.alist li textarea:placeholder-shown { color: var(--ink-3); }
+@media (max-width: 700px) {
+  .alist li, .alist-h { grid-template-columns: minmax(0, 1fr) auto; }
+  .alist li textarea { grid-column: 1; }
+  .alist-h span:last-child { display: none; }
+}
+.obsmark { font-size: .8em; cursor: help; margin-left: 4px; }
+.ficha-obs { margin: 10px 0 4px; }
+.ficha-obs textarea { width: 100%; font-size: .9rem; line-height: 1.4; }
