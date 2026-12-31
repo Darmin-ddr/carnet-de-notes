@@ -20,19 +20,22 @@
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="top-inner">
       <div class="brand">
-        <img src="icons/icon.svg" alt="" width="32" height="32">
+        <img src="icons/icon.svg" alt="" width="32" height="32" data-act="inicio">
         <div>
-          <h1>Carnet de notes <button class="verbtn" id="ver-btn" type="button" data-act="novedades" title="Ver las novedades" hidden></button></h1>
+          <h1><button class="brandbtn" type="button" data-act="inicio" title="Inicio: tus pruebas">Carnet de notes</button> <button class="verbtn" id="ver-btn" type="button" data-act="novedades" title="Ver las novedades" hidden></button></h1>
           <p class="sub" id="backup-badge"></p>
         </div>
       </div>
+      <div class="cursopick" id="curso-pick" hidden></div>
       <button class="btn primary sm installbtn" id="install-btn" type="button" data-act="instalar" title="Instalar como aplicación: icono propio, funciona sin conexión y protege los datos" aria-label="Instalar como aplicación" hidden><span class="ico" aria-hidden="true">⤓</span><span class="txt">Instalar</span></button>
       <button class="themebtn lockbtn" id="lock-btn" type="button" data-act="bloquear" title="Bloquear (pedirá la contraseña)" aria-label="Bloquear" hidden>🔒</button>
+      <button class="themebtn" id="help-btn" type="button" data-act="manual" title="Manual: cómo se usa esta pantalla" aria-label="Abrir el manual">?</button>
       <button class="themebtn" id="theme-btn" type="button" aria-label="Cambiar tema">◐</button>
       <nav class="tabs" id="tabs">
+        <button data-tab="grupos">Grupos</button>
         <button data-tab="pruebas">Pruebas</button>
-        <button data-tab="calificar">Calificar</button>
         <button data-tab="resultados">Resultados</button>
+        <button data-tab="programacion">Programación</button>
         <button data-tab="config">Ajustes</button>
       </nav>
     </div>

@@ -1,0 +1,89 @@
+/* Manual de uso (manual.html). Usa las variables y el tema de app.css. */
+body.manual { background: var(--bg); }
+body.manual .brand { text-decoration: none; color: inherit; display: flex; align-items: center; gap: 10px; }
+body.manual .top-inner { justify-content: space-between; align-items: center; padding-bottom: 10px; }
+/* En la app, la marca y el ◐ llevan margen abajo para casar con las pestañas; aquí no hay pestañas */
+body.manual .brand { padding-bottom: 0; }
+body.manual .m-acciones .themebtn { margin-bottom: 0; }
+.m-acciones { gap: 8px; flex-wrap: wrap; align-items: center; }
+.m-acciones a.btn { text-decoration: none; }
+
+.m-layout { max-width: 1180px; margin: 0 auto; padding: 20px clamp(16px, 3vw, 40px) 80px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; }
+.m-indice { position: sticky; top: calc(var(--top-h, 66px) + 16px); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; font-size: .9rem; max-height: calc(100vh - var(--top-h, 66px) - 32px); overflow: auto; }
+.m-indice-t { margin: 0 0 6px; font-weight: 800; color: var(--ink-3); text-transform: uppercase; font-size: .75rem; letter-spacing: .5px; }
+.m-indice ol { margin: 0; padding-left: 18px; }
+.m-indice ol ol { padding-left: 14px; margin: 2px 0 6px; list-style: none; font-size: .85rem; }
+.m-indice li { margin: 3px 0; }
+.m-indice a { color: var(--ink-2); text-decoration: none; }
+.m-indice a:hover { color: var(--bleu); text-decoration: underline; }
+
+.m-texto { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(18px, 3vw, 40px); line-height: 1.6; color: var(--ink); box-shadow: var(--shadow); }
+.m-texto section { margin-bottom: 44px; scroll-margin-top: calc(var(--top-h, 66px) + 16px); }
+.m-texto h2 { font-size: 1.55rem; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); color: var(--bleu); }
+.m-texto h3 { font-size: 1.15rem; margin: 28px 0 8px; scroll-margin-top: calc(var(--top-h, 66px) + 16px); }
+.m-texto p, .m-texto li { max-width: 76ch; }
+.m-texto ul, .m-texto ol { padding-left: 22px; }
+.m-texto li { margin: 4px 0; }
+.m-texto a { color: var(--bleu); }
+.m-ui { display: inline-block; padding: 0 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--head); font-size: .88em; font-weight: 600; white-space: nowrap; }
+
+.m-texto figure { margin: 18px 0 22px; }
+.m-texto figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); background: #fff; }
+.m-texto figcaption { font-size: .85rem; color: var(--ink-3); margin-top: 6px; }
+
+.m-nota, .m-aviso { padding: 10px 14px; border-radius: 9px; font-size: .92rem; }
+.m-nota { background: var(--bleu-soft); }
+.m-aviso { background: var(--ambre-soft); border: 1px solid color-mix(in srgb, var(--ambre) 35%, transparent); }
+.m-ejemplo { background: var(--foot); border: 1px solid var(--line); border-left: 4px solid var(--bleu); border-radius: 9px; padding: 12px 18px; margin: 14px 0; }
+.m-ejemplo ol { margin: 8px 0 0; }
+
+.m-texto details { border: 1px solid var(--line); border-radius: 9px; padding: 0 14px; margin: 8px 0; background: var(--card); scroll-margin-top: calc(var(--top-h, 66px) + 16px); }
+.m-texto details[open] { background: var(--foot); }
+.m-texto summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+.m-texto details > :last-child { margin-bottom: 12px; }
+
+/* Chuleta: tarjeta de una página */
+.m-chuleta { border: 2px solid var(--bleu); border-radius: 12px; padding: 18px 20px; }
+.m-chuleta h2 { border: 0; padding: 0; margin-bottom: 0; }
+.m-chuleta-sub { color: var(--ink-3); font-size: .85rem; margin: 2px 0 12px; }
+.m-chuleta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 26px; font-size: .9rem; line-height: 1.45; }
+.m-chuleta-grid h3 { margin: 8px 0 4px; font-size: 1rem; color: var(--bleu); }
+.m-chuleta-grid ol, .m-chuleta-grid ul { margin: 0; padding-left: 18px; }
+.m-chuleta-grid li { margin: 2px 0; }
+
+@media (max-width: 860px) {
+  .m-layout { grid-template-columns: minmax(0, 1fr); }
+  .m-indice { position: static; max-height: none; }
+  .m-chuleta-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Impresión: el manual entero o solo la chuleta (A4) */
+@media print {
+  @page { margin: 14mm; }
+  html, body.manual { background: #fff !important; }
+  :root, :root[data-theme="dark"] { --ink: #111; --ink-2: #333; --ink-3: #555; --card: #fff; --bg: #fff; --line: #ccc; --head: #f2f2f2; --foot: #f7f7f7; --bleu: #1d5c63; --bleu-soft: #e8f2f3; --ambre-soft: #fff6e2; }
+  .noprint, .top { display: none !important; }
+  .m-layout { display: block; padding: 0; max-width: none; }
+  .m-texto { border: 0; box-shadow: none; padding: 0; }
+  .m-texto section { break-inside: auto; margin-bottom: 24px; }
+  .m-texto h2, .m-texto h3 { break-after: avoid; }
+  .m-texto figure { break-inside: avoid; }
+  .m-texto figure img { max-height: 120mm; width: auto; box-shadow: none; }
+  .m-texto details { border: 0; padding: 0; background: none !important; }
+  .m-texto details > summary { list-style: none; padding: 4px 0 0; }
+  .m-texto details > summary::-webkit-details-marker { display: none; }
+  .m-texto a { color: inherit; text-decoration: none; }
+  .m-chuleta { break-before: page; }
+  body.solo-chuleta .m-texto > section:not(.m-chuleta) { display: none !important; }
+  body.solo-chuleta .m-chuleta { break-before: auto; border-width: 1.5px; font-size: 10.5pt; }
+}
+
+/* Las cinco pestañas */
+.m-pestanas { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 12px; }
+.m-pestanas dt { font-weight: 700; color: var(--bleu); }
+.m-pestanas dd { margin: 0; }
+@media (max-width: 560px) { .m-pestanas { grid-template-columns: 1fr; } .m-pestanas dd { margin-bottom: 6px; } }
+
+/* Índice: la sección que se está leyendo */
+.m-indice a.on { color: var(--bleu); font-weight: 700; }
+.m-indice li:has(> a.on)::marker { color: var(--bleu); }

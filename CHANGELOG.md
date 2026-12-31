@@ -5,6 +5,26 @@ Historial de cambios de Carnet de notes. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 2.0.0 — 2026-12-31
+
+Una interfaz nueva, ordenada según el trabajo de cada día: **Grupos · Pruebas · Resultados · Programación · Ajustes**. Tus datos y tus notas no cambian.
+
+- **Pruebas y Calificar, en una sola pestaña.** Cada prueba es una **tarjeta** con su fecha, sus criterios, cuántos alumnos tienen ya nota, su peso y su peso real. Al abrirla hay dos apartados: **Calificar** (la tabla de notas) y **Preparar** (nombre, grupos, preguntas y criterios).
+- **Por ciclo o por grupo**: elige cómo ver las pruebas. Los ciclos se ven como cajas con sus grupos dentro, y la evaluación filtra las tarjetas de debajo. Por grupo, las pruebas compartidas lo indican («También en 4º B»).
+- **Nueva prueba** desde su propia tarjeta: se crea ya en el grupo (o el ciclo) y la evaluación que estás viendo.
+- **Resultados** usa el mismo selector: el grupo y la evaluación se mantienen al cambiar de pestaña, y la app recuerda dónde estabas aunque cierres el navegador.
+- **Grupos**, pestaña propia: tus grupos y sus alumnos. Con las flechas ▲▼ de la lista **ordenas ciclos y grupos** a tu gusto, y ese orden se usa en toda la app.
+- **Etiquetas de alumnos**: marcas cortas (NEAE, Refuerzo, Repetidor…) que se ven como **galletas de color** junto al nombre al calificar, en Resultados y en Grupos. Al pasar el ratón aparece un lápiz: pulsa una (o **+ etiqueta**) para añadir, quitar o cambiar el color. El color de una etiqueta es el mismo en todos los alumnos.
+- Las **observaciones** pasan a llamarse **anotaciones** y viven solo en la **ficha** del alumno. Al actualizar, las cortas se convierten solas en etiquetas («NEAE, refuerzo» → dos etiquetas); las largas se quedan enteras como anotaciones.
+- **Programación**, pestaña propia: los criterios con tu redacción y sus porcentajes, y el cálculo de notas (redondeo, pesos de las evaluaciones, la final).
+- **Cerrar el curso** (*Ajustes → Curso*): al terminar el curso se descarga una copia de seguridad, el curso pasa a un **archivo de cursos cerrados** en solo lectura y empiezas el siguiente, con la misma configuración o de cero. Los cursos cerrados se consultan, imprimen y exportan a Excel desde el **selector de curso** de arriba; para corregir algo, «Permitir cambios».
+- **Ajustes**, solo para la app: *Datos y copias*, *Curso*, *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
+- **Borrar todos los datos** dice exactamente qué se borra, ofrece guardar antes una copia y el botón no se activa hasta que escribes el nombre del curso. Lo mismo para borrar un curso cerrado del archivo.
+- **Datos de ejemplo**: solo se pueden cargar con la app vacía. Mientras los usas, un aviso fijo lo recuerda, con un botón para borrarlos y empezar con tus datos.
+- Pulsando el **logo o el nombre** de la app vuelves al inicio: la lista de pruebas del grupo en el que estabas.
+- **Manual de uso** dentro de la app: pulsa **?** arriba y se abre en la parte que explica la pantalla en la que estás. Incluye *Empezar en 10 minutos* (con capturas), *Cómo hago para…*, cómo se calculan las notas con un ejemplo hecho a mano, cerrar el curso, privacidad y copias, preguntas frecuentes y una **chuleta de una página** para imprimir. Funciona sin conexión.
+- El Excel exportado conserva las tildes en el nombre del archivo.
+
 ## 1.11.0 — 2026-12-28
 
 - **Cuánto cuenta cada criterio, por evaluación** (*Ajustes → Criterios*). Sin hacer nada, **todos cuentan igual** y el reparto se ajusta solo. Si escribes el porcentaje de algún criterio, esa evaluación pasa a ser tuya: los demás empiezan con el reparto igual y tienen que sumar 100 % (si no, la evaluación no se calcula y Resultados dice por qué). **«Todos por igual»** vuelve al reparto automático y **«Ajustar a 100 %»** corrige la suma manteniendo las proporciones. Desaparece la casilla de peso de cada criterio. **La actualización no cambia ninguna nota**: si tenías pesos distintos de 1, el reparto automático los sigue respetando (aparece «Según los pesos anteriores»), y la evaluación continua se calcula como antes mientras no escribas porcentajes.

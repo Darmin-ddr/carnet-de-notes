@@ -20,16 +20,63 @@
   }
 
   /* =========================================================
+   * Etiquetas de alumnos (1.11.0): marcas cortas (NEAE, Refuerzo…) que se ven como galletas de
+   * color junto al nombre. Cada alumno guarda las suyas en a.etq: [texto]; el color de cada
+   * etiqueta es del curso (s.etiquetas: { texto: índice de color }), igual en todos los alumnos.
+   * ========================================================= */
+  const ETQ_MAX = 25;
+  const ETQ_COLORES = ['Turquesa', 'Azul', 'Violeta', 'Rosa', 'Rojo', 'Naranja', 'Oliva', 'Gris'];
+  const normEtq = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, ETQ_MAX);
+  const mismaEtq = (x, y) => x.toLocaleLowerCase('es') === y.toLocaleLowerCase('es');
+  // Color para una etiqueta nueva: el menos usado de la paleta (a igualdad, el primero)
+  function colorNuevo(s) {
+    const usos = ETQ_COLORES.map(() => 0);
+    Object.values(s.etiquetas).forEach((c) => usos[c]++);
+    return usos.indexOf(Math.min(...usos));
+  }
+  // Añade una etiqueta a un alumno. Si ya existe en el curso (sin mirar mayúsculas), se usa esa.
+  function ponerEtq(s, a, texto) {
+    const t = normEtq(texto);
+    if (!t) return false;
+    const k = Object.keys(s.etiquetas).find((x) => mismaEtq(x, t)) || t;
+    a.etq = a.etq || [];
+    if (a.etq.some((x) => mismaEtq(x, k))) return false;
+    if (s.etiquetas[k] == null) s.etiquetas[k] = colorNuevo(s);
+    a.etq.push(k);
+    return true;
+  }
+  // Las etiquetas que ya no lleva ningún alumno dejan de sugerirse
+  function limpiarEtiquetas(s) {
+    const usadas = new Set();
+    s.grupos.forEach((g) => g.alumnos.forEach((a) => (a.etq || []).forEach((t) => usadas.add(t))));
+    Object.keys(s.etiquetas).forEach((k) => { if (!usadas.has(k)) delete s.etiquetas[k]; });
+  }
+  // Observación de las versiones 1.8-1.10 -> etiquetas, si es corta («NEAE», «NEAE, refuerzo»).
+  // Si es más larga, se queda entera como anotación de la ficha, para no perder nada.
+  function obsAEtiquetas(s, a) {
+    const t = String(a.obs || '').trim();
+    if (!t) return;
+    const partes = t.split(/\s*[,;]\s*/).filter(Boolean);
+    const corta = t.length <= ETQ_MAX && !/\n/.test(t);
+    const lista = partes.length <= 4 && partes.every((x) => x.length <= ETQ_MAX) && !/[.:\n]/.test(t);
+    if (!corta && !lista) return;
+    partes.forEach((x) => ponerEtq(s, a, x));
+    delete a.obs;
+  }
+
+  /* =========================================================
    * Estado
    * ========================================================= */
   function defaultState() {
     return {
       version: 2,
       curso: '',
-      settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, redondeo: redondeoInicial('redondear'), arrastre: 'exacta', autolock: 15 },
+      settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, redondeo: redondeoInicial('redondear'), arrastre: 'exacta', autolock: 15, ordenGrupos: true },
       marcos: marcosOficiales(),
       grupos: [],
       pruebas: [],
+      etiquetas: {},
+      archivo: [],
       updated: null,
       lastBackup: null
     };
@@ -108,7 +155,30 @@
       });
     });
     s.grupos.forEach((g) => { g.alumnos = g.alumnos || []; if (!s.marcos.some((m) => m.id === g.marcoId)) g.marcoId = guessMarco(g.nombre, s.marcos); });
+    // 1.13.0: el orden de los grupos es el del profesor (S.grupos). La primera vez, el de antes: por nombre
+    if (!s.settings.ordenGrupos) {
+      s.grupos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+      s.settings.ordenGrupos = true;
+    }
+    // Etiquetas: la primera vez (1.11.0), las observaciones cortas pasan a ser etiquetas
+    const nuevas = !s.etiquetas || typeof s.etiquetas !== 'object' || Array.isArray(s.etiquetas);
+    const colores = nuevas ? {} : s.etiquetas;
+    s.etiquetas = {};
+    Object.keys(colores).forEach((k) => { const c = colores[k]; if (Number.isInteger(c) && c >= 0 && c < ETQ_COLORES.length && normEtq(k) === k) s.etiquetas[k] = c; });
+    s.grupos.forEach((g) => g.alumnos.forEach((a) => {
+      const l = Array.isArray(a.etq) ? a.etq : [];
+      delete a.etq;
+      l.forEach((t) => ponerEtq(s, a, t));
+      if (nuevas) obsAEtiquetas(s, a);
+      if (a.etq && !a.etq.length) delete a.etq;
+    }));
+    limpiarEtiquetas(s);
     s.pruebas.forEach((p) => { p.notas = p.notas || {}; p.preguntas = p.preguntas || []; p.grupos = p.grupos || []; if (p.peso == null) p.peso = 1; if (!(p.sobre > 0)) p.sobre = 10; });
+    // Cursos cerrados: cada uno se migra como un curso más (sin su propio archivo)
+    s.archivo = (Array.isArray(s.archivo) ? s.archivo : []).filter((a) => a && a.datos).map((a) => {
+      const d = migrate(Object.assign({}, a.datos, { archivo: [] }));
+      return { id: a.id || uid(), nombre: a.nombre || d.curso || 'Curso cerrado', cerrado: a.cerrado || null, datos: soloCurso(d) };
+    });
     s.version = 2;
     return s;
   }
@@ -131,10 +201,34 @@
   let claveGen = 0;            // cambia al activar, cambiar o quitar la contraseña
   let escrituras = Promise.resolve();
 
+  /* Cursos cerrados (archivo). Viven dentro de los mismos datos (S.archivo: [{ id, nombre, cerrado,
+   * datos: { curso, settings, marcos, grupos, pruebas } }]), así que se cifran, se copian y se migran
+   * con todo lo demás. Para consultar uno, S pasa a ser una vista de ese curso y los datos de verdad
+   * quedan en RAIZ; ARCH dice cuál se está viendo y si se permite corregirlo. */
+  let RAIZ = null;
+  let ARCH = null;             // { id, editable } mientras se consulta un curso cerrado
+  const raiz = () => (ARCH ? RAIZ : S);
+  const soloLectura = () => !!(ARCH && !ARCH.editable);
+  const CAMPOS_CURSO = ['curso', 'settings', 'marcos', 'grupos', 'pruebas', 'etiquetas'];
+  const soloCurso = (x) => Object.fromEntries(CAMPOS_CURSO.map((k) => [k, x[k]]));
+  const LIMITE_AVISO = 3.5e6;  // caracteres: el navegador suele permitir unos 5 millones por web
+  let avisoEspacio = false;
+
   function save() {
     if (!S) return;
-    S.updated = Date.now();
-    const json = JSON.stringify(S);
+    if (ARCH) {
+      if (!ARCH.editable) return; // solo consulta
+      const e = (RAIZ.archivo || []).find((x) => x.id === ARCH.id);
+      if (e) e.datos = soloCurso(S);
+    }
+    const root = raiz();
+    root.updated = Date.now();
+    if (ARCH) S.updated = root.updated;
+    const json = JSON.stringify(root);
+    if (json.length > LIMITE_AVISO && !avisoEspacio) {
+      avisoEspacio = true;
+      setTimeout(() => alert('Los datos ocupan ya mucho espacio en este dispositivo. Guarda una copia y borra los cursos cerrados que ya no necesites consultar (Ajustes → Curso).'), 0);
+    }
     if (CLAVE) {
       // Guardado cifrado (asíncrono, en orden). Si la contraseña cambia mientras tanto, se descarta.
       const clave = CLAVE, gen = claveGen;
@@ -152,19 +246,37 @@
     renderBackupBadge();
   }
 
+  // Volver al curso actual (si se estaba consultando uno cerrado). Antes de sustituir S por otros datos.
+  function salirArchivo() {
+    if (!ARCH) return;
+    S = RAIZ; RAIZ = null; ARCH = null;
+  }
+
+  // Dónde estaba el profesor (vista, grupo, materia y evaluación): se recuerda en este dispositivo
+  const NAV = (() => { try { return JSON.parse(localStorage.getItem(KEY + ':nav')) || {}; } catch (e) { return {}; } })();
   const ui = {
     tab: localStorage.getItem(KEY + ':tab') || 'pruebas',
+    pVista: NAV.vista === 'grupo' ? 'grupo' : 'materia',
+    pSub: 'calificar',
     pruebaId: null,
-    pruebasMarcoId: null,
-    pruebasEval: 1,
+    pruebasMarcoId: NAV.marco || null,
+    pruebasEval: EVALS.includes(NAV.ev) ? NAV.ev : 1,
     calPruebaId: null,
     calGrupoId: null,
-    resGrupoId: null,
-    resEval: 1,
+    resGrupoId: NAV.grupo || null,
+    resEval: EVALS.includes(NAV.res) || NAV.res === 'F' ? NAV.res : 1,
     cfgMarcoId: null,
-    cfgTab: localStorage.getItem(KEY + ':cfgTab') || 'grupos',
+    cfgTab: localStorage.getItem(KEY + ':cfgTab') || 'datos',
+    progTab: localStorage.getItem(KEY + ':progTab') || 'criterios',
     cfgGrupoId: null
   };
+
+  function recordarNav() {
+    if (ARCH) return; // en un curso cerrado no se guarda: sus grupos son otros
+    const n = { vista: ui.pVista, grupo: ui.resGrupoId, marco: ui.pruebasMarcoId, ev: ui.pruebasEval, res: ui.resEval };
+    const j = JSON.stringify(n);
+    if (j !== recordarNav.ult) { recordarNav.ult = j; localStorage.setItem(KEY + ':nav', j); }
+  }
 
   /* =========================================================
    * Utilidades
@@ -213,8 +325,18 @@
   const critByCode = (m, code) => (m ? m.criterios.find((c) => c.code === code) : null);
   const compName = (m, n) => (m && m.comps && m.comps[n] ? m.comps[n].nombre : '');
   const marcoCorto = (m) => (m ? m.nombre.replace(/^.*·\s*/, '') : '');
-  // Marca de observaciones junto al nombre del alumno (el texto, al pasar el ratón o al pulsar en la ficha)
-  const marcaObs = (a) => (a && a.obs ? ` <span class="obsmark" title="${esc(a.obs)}" aria-label="Tiene observaciones">📝</span>` : '');
+  // Etiquetas de un alumno como galletas de color. Al pulsar una (o «+», si no tiene) se editan.
+  const colorEtq = (t) => (S.etiquetas[t] == null ? ETQ_COLORES.length - 1 : S.etiquetas[t]);
+  const galleta = (t) => `<span class="etq c${colorEtq(t)}"><span>${esc(t)}</span></span>`;
+  function etqsHtml(g, a) {
+    const ts = a.etq || [];
+    if (soloLectura()) return ts.length ? `<span class="etqs">${ts.map(galleta).join('')}</span>` : '';
+    const d = `data-act="etqEdit" data-g="${g.id}" data-id="${a.id}" aria-haspopup="dialog"`;
+    return `<span class="etqs">${ts.map((t) => `<button type="button" class="etq c${colorEtq(t)}" ${d} title="Editar las etiquetas de ${esc(a.nombre)}"><span>${esc(t)}</span></button>`).join('')}${ts.length ? ''
+      : `<button type="button" class="etq-add noprint" ${d} title="Añadir una etiqueta a ${esc(a.nombre)}" aria-label="Añadir una etiqueta a ${esc(a.nombre)}">+ etiqueta</button>`}</span>`;
+  }
+  // Nombre del alumno con sus etiquetas (en Calificar, Resultados)
+  const nombreConEtq = (g, a, nombreHtml) => `<div class="nom">${nombreHtml}${etqsHtml(g, a)}</div>`;
 
   /* Cómo se calcula la nota de la evaluación en cada materia (m.calc): siempre a partir de
    * los criterios (LOMLOE). Cada criterio cuenta su porcentaje en cada evaluación:
@@ -252,7 +374,7 @@
   // (el peso real de cada prueba se calcula para cada conjunto).
   function conjuntosPruebas(m, ev) {
     const out = {};
-    S.grupos.filter((g) => marcoDeGrupo(g) === m).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true })).forEach((g) => {
+    S.grupos.filter((g) => marcoDeGrupo(g) === m).forEach((g) => {
       const ps = pruebasDe(g.id, ev).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
       if (!ps.length) return;
       const k = ps.map((p) => p.id).join('|');
@@ -580,17 +702,22 @@
     if (!S) return renderLock();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const app = $('#app');
-    const views = { pruebas: viewPruebas, calificar: viewCalificar, resultados: viewResultados, config: viewConfig };
-    app.innerHTML = (views[ui.tab] || viewPruebas)();
-    if (ui.tab === 'config' && ui.cfgTab === 'datos') fillPersistStatus();
+    if (!['pruebas', 'resultados', 'grupos', 'programacion', 'config'].includes(ui.tab)) ui.tab = 'pruebas'; // «Calificar» ya no es una pestaña (1.12.0)
+    recordarNav();
+    const views = { pruebas: viewPruebas, resultados: viewResultados, grupos: viewGrupos, programacion: viewProgramacion, config: viewConfig };
+    app.innerHTML = bannerArchivo() + bannerEjemplo() + (views[ui.tab] || viewPruebas)();
+    document.body.classList.toggle('archivo', !!ARCH);
+    aplicarSoloLectura(app);
+    if (ui.tab === 'config' && ui.cfgTab === 'aplicacion') fillPersistStatus();
     renderBackupBadge();
+    renderCursoPick();
   }
 
-  function go(tab) {
+  function go(tab, keepScroll) {
     ui.tab = tab;
     localStorage.setItem(KEY + ':tab', tab);
     render();
-    window.scrollTo(0, 0);
+    if (!keepScroll) window.scrollTo(0, 0);
   }
 
   function renderBackupBadge() {
@@ -599,24 +726,27 @@
     if (!S) { el.textContent = 'Bloqueada'; el.className = 'sub'; return; }
     const hasData = S.pruebas.length || S.grupos.length;
     if (!hasData) { el.textContent = S.curso ? S.curso : 'Francés · evaluación por criterios'; el.className = 'sub'; return; }
-    if (!S.lastBackup) { el.textContent = 'Sin copia de seguridad'; el.className = 'sub warn'; return; }
-    const days = Math.floor((Date.now() - S.lastBackup) / 86400000);
-    const pending = S.updated && S.updated > S.lastBackup;
+    const R = raiz();
+    if (!R.lastBackup) { el.textContent = 'Sin copia de seguridad'; el.className = 'sub warn'; return; }
+    const days = Math.floor((Date.now() - R.lastBackup) / 86400000);
+    const pending = R.updated && R.updated > R.lastBackup;
     const when = days === 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`;
     el.textContent = `Última copia: ${when}` + (pending ? ' · hay cambios sin copiar' : '');
     el.className = 'sub' + (pending && days >= 7 ? ' warn' : '');
   }
 
+  const appVacia = () => !ARCH && !S.grupos.length && !S.pruebas.length && !(S.archivo || []).length;
   function needSetup() {
     if (!S.grupos.length) {
+      const vacia = appVacia();
       return `<div class="card empty">
         <h2>¡Bienvenida! 👋</h2>
         <p>Para empezar, importa tus grupos y alumnos desde una plantilla Excel.</p>
-        <p class="small">¿Quieres probar antes? Carga unos datos de ejemplo y juega con ellos.</p>
+        ${vacia ? '<p class="small">¿Quieres probar antes? Carga unos datos de ejemplo y juega con ellos: cuando quieras empezar de verdad, se borran con un botón.</p>' : ''}
         <div class="row" style="justify-content:center">
           <button class="btn primary" data-act="openImport">Importar alumnos</button>
           <button class="btn" data-act="goCfg" data-t="grupos">Crearlos a mano</button>
-          <button class="btn" data-act="demo">Cargar ejemplo</button>
+          ${vacia ? '<button class="btn" data-act="demo">Cargar ejemplo</button>' : ''}
         </div></div>`;
     }
     return '';
@@ -627,77 +757,120 @@
    * ========================================================= */
   // Pruebas: una tabla por materia y evaluación (con el peso real de cada prueba); al pulsar
   // una, su editor. ui.pruebasMarcoId: materia elegida ('-' = pruebas sin grupo).
+  /* =========================================================
+   * Vista: Pruebas (lista por materia o por grupo, y cada prueba con «Calificar» y «Preparar»)
+   * ========================================================= */
   function viewPruebas() {
     const setup = needSetup();
     if (setup) return setup;
     if (ui.pruebaId && !pruebaById(ui.pruebaId)) ui.pruebaId = null;
     const p = pruebaById(ui.pruebaId);
-    return p ? editorPrueba(p) : listaPruebas();
+    return p ? vistaPrueba(p) : listaPruebas();
+  }
+
+  // Grupos en el orden del profesor: por materia (orden de S.marcos) y, dentro, el de S.grupos
+  function gruposOrdenados() {
+    return S.marcos.flatMap((m) => S.grupos.filter((g) => marcoDeGrupo(g) === m));
+  }
+  // El grupo de trabajo (compartido por Pruebas, Calificar y Resultados)
+  function grupoActual() {
+    if (!grupoById(ui.resGrupoId)) ui.resGrupoId = (gruposOrdenados()[0] || {}).id || null;
+    return grupoById(ui.resGrupoId);
+  }
+  // Botones de grupo, agrupados por materia. act: acción al pulsar uno
+  function navGrupos(act, selId) {
+    const bloques = S.marcos.map((m) => ({ m, gs: gruposOrdenados().filter((g) => marcoDeGrupo(g) === m) })).filter((b) => b.gs.length);
+    const sel = grupoById(selId);
+    return `<div class="navg" role="group" aria-label="Grupo">${bloques.map((b) => `<div class="navg-b ${sel && marcoDeGrupo(sel) === b.m ? 'on' : ''}" role="group" aria-label="${esc(marcoCorto(b.m) || b.m.nombre)}">
+      <span class="navg-m">${esc(marcoCorto(b.m) || b.m.nombre)}</span>
+      <div class="navg-gs">${b.gs.map((g) => `<button class="navg-g ${g.id === selId ? 'on' : ''}" data-act="${act}" data-id="${g.id}" aria-pressed="${g.id === selId}">${esc(g.nombre)}</button>`).join('')}</div></div>`).join('')}</div>`;
+  }
+  // Cabecera de una lista: qué se está viendo y la evaluación (que filtra lo de debajo)
+  function cabLista(titulo, evs, act, sel, cuenta) {
+    return `<div class="lhead">
+      <h3 class="lhead-t">${titulo}</h3>
+      <div class="lhead-ev"><span class="lhead-l" id="lhead-l">Evaluación</span>
+        <div class="seg" role="group" aria-labelledby="lhead-l">${evs.map((e) => `<button class="${String(e) === String(sel) ? 'on' : ''}" data-act="${act}" data-ev="${e}" aria-pressed="${String(e) === String(sel)}">${EVAL_SHORT[e]}${cuenta ? ` <span class="lhead-n">${cuenta(e)}</span>` : ''}</button>`).join('')}</div></div>
+    </div>`;
   }
 
   function listaPruebas() {
+    const vista = ui.pVista === 'grupo' ? 'grupo' : 'materia';
     const conGrupos = S.marcos.filter((m) => S.grupos.some((g) => marcoDeGrupo(g) === m));
     const sinGrupo = S.pruebas.filter((x) => !marcoDePrueba(x));
-    if (ui.pruebasMarcoId !== '-' && !conGrupos.some((m) => m.id === ui.pruebasMarcoId)) ui.pruebasMarcoId = (conGrupos[0] || {}).id || '-';
+    const g = grupoActual();
+    if (ui.pruebasMarcoId !== '-' && !conGrupos.some((m) => m.id === ui.pruebasMarcoId)) ui.pruebasMarcoId = g ? marcoDeGrupo(g).id : (conGrupos[0] || {}).id || '-';
     if (ui.pruebasMarcoId === '-' && !sinGrupo.length && conGrupos.length) ui.pruebasMarcoId = conGrupos[0].id;
-    const sin = ui.pruebasMarcoId === '-';
-    const marco = sin ? null : marcoById(ui.pruebasMarcoId);
+    const sin = vista === 'materia' && ui.pruebasMarcoId === '-';
+    const marco = vista === 'grupo' ? marcoDeGrupo(g) : sin ? null : marcoById(ui.pruebasMarcoId);
     const ev = EVALS.includes(ui.pruebasEval) ? ui.pruebasEval : 1;
-    const deEv = (e) => (sin ? sinGrupo.filter((x) => Number(x.eval) === e) : pruebasMarcoEval(marco, e));
+    const deEv = (e) => (vista === 'grupo' ? pruebasDe(g.id, e) : sin ? sinGrupo.filter((x) => Number(x.eval) === e) : pruebasMarcoEval(marco, e));
     const porFecha = (a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.nombre || '').localeCompare(b.nombre || '');
 
-    const materias = conGrupos.map((m) => `<button class="${m === marco ? 'on' : ''}" data-act="pMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')
-      + (sinGrupo.length ? `<button class="${sin ? 'on' : ''}" data-act="pMarco" data-id="-">Sin grupo (${sinGrupo.length})</button>` : '');
-    const evals = EVALS.map((e) => `<button class="${e === ev ? 'on' : ''}" data-act="pEvalSel" data-ev="${e}">${EVAL_SHORT[e]} <span class="muted">${deEv(e).length}</span></button>`).join('');
+    const selVista = `<div class="seg" aria-label="Ver las pruebas">
+        <button class="${vista === 'materia' ? 'on' : ''}" data-act="pVista" data-v="materia" aria-pressed="${vista === 'materia'}">Por ciclo</button>
+        <button class="${vista === 'grupo' ? 'on' : ''}" data-act="pVista" data-v="grupo" aria-pressed="${vista === 'grupo'}">Por grupo</button></div>`;
+    const nav = vista === 'grupo' ? navGrupos('pGrupoNav', g.id)
+      : `<div class="navg" role="group" aria-label="Ciclo"><div class="navg-b on"><span class="navg-m">Ciclo</span><div class="navg-gs">${conGrupos.map((m) => `<button class="navg-g ${m === marco ? 'on' : ''}" data-act="pMarco" data-id="${esc(m.id)}" aria-pressed="${m === marco}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}${sinGrupo.length ? `<button class="navg-g ${sin ? 'on' : ''}" data-act="pMarco" data-id="-" aria-pressed="${sin}">Sin grupo (${sinGrupo.length})</button>` : ''}</div></div></div>`;
 
-    let cuerpo;
     const ps = deEv(ev).sort(porFecha);
-    if (!ps.length) {
-      cuerpo = `<div class="empty"><p>No hay pruebas de ${sin ? 'este apartado' : esc(marcoCorto(marco) || marco.nombre)} en la ${EVAL_NAME[ev]}.</p></div>`;
-    } else if (sin) {
-      cuerpo = tablaPruebas(ps, null, ev, null);
+    const donde = vista === 'grupo' ? esc(g.nombre) : sin ? 'sin grupo' : esc(marcoCorto(marco));
+    const nueva = sin ? '' : `<button class="pcard pcard-new" data-act="newPrueba"><span class="pcard-plus" aria-hidden="true">+</span>Nueva prueba<small>${donde} · ${EVAL_NAME[ev]}</small></button>`;
+    let cuerpo;
+    if (vista === 'grupo') {
+      const bloq = pctManual(marco, ev) && ps.length ? bloqueoEval(marco, g.id, ev) : null;
+      cuerpo = (bloq && !bloq.sinCriterios ? avisoBloqueo(marco, bloq) : '') + tarjetasPruebas(ps, marco, ev, g, nueva);
+    } else if (sin || !ps.length) {
+      cuerpo = tarjetasPruebas(ps, null, ev, null, nueva);
     } else {
       const conj = conjuntosPruebas(marco, ev);
       const bloq = pctManual(marco, ev) && conj.length ? bloqueoEval(marco, conj[0].grupos[0].id, ev) : null;
       cuerpo = (bloq && !bloq.sinCriterios ? avisoBloqueo(marco, bloq) : '')
-        + conj.map((cj) => tablaPruebas(cj.pruebas.slice().sort(porFecha), marco, ev, conj.length > 1 ? cj.grupos : null)).join('');
+        + conj.map((cj, i) => (conj.length > 1 ? `<h4 class="ptabla-h">${cj.grupos.map((x) => esc(x.nombre)).join(', ')}</h4>` : '')
+          + tarjetasPruebas(cj.pruebas.slice().sort(porFecha), marco, ev, null, i === conj.length - 1 ? nueva : '')).join('');
     }
+    const avisoSin = vista === 'grupo' && sinGrupo.length ? `<p class="small muted" style="margin-top:10px">${sinGrupo.length === 1 ? 'Hay 1 prueba' : `Hay ${sinGrupo.length} pruebas`} sin ningún grupo. <button class="linkbtn" data-act="verSinGrupo">Verlas</button></p>` : '';
     return `<div class="card">
-      <div class="toolbar">
-        <div class="seg wrap" aria-label="Ciclo">${materias}</div>
-        <button class="btn primary" data-act="newPrueba">+ Nueva prueba</button>
-      </div>
-      <div class="toolbar"><div class="seg" aria-label="Evaluación">${evals}</div></div>
+      <div class="toolbar">${nav}${selVista}</div>
+      ${cabLista(`Pruebas de <b>${donde}</b>`, EVALS, 'pEvalSel', ev, (e) => deEv(e).length)}
+      ${!ps.length ? `<p class="muted small" style="margin:4px 0 10px">Todavía no hay pruebas de ${donde} en la ${EVAL_NAME[ev]}.</p>` : ''}
       ${cuerpo}
-      ${!sin && ps.length ? `<p class="small muted" style="margin-top:10px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
+      ${avisoSin}
+      ${marco && ps.length ? `<p class="small muted" style="margin-top:12px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Programación → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
     </div>`;
   }
 
-  // Tabla de pruebas de una evaluación. grupos: si los grupos no hacen las mismas pruebas, a quién se refiere.
-  function tablaPruebas(ps, marco, ev, grupos) {
-    const real = marco ? pesoRealPruebas(ps, marco, ev) : null;
-    const filas = ps.map((p) => {
+  // Tarjetas de las pruebas de una evaluación. g: el grupo que se está viendo (vista por grupo), o null
+  function tarjetasPruebas(ps, marco, ev, g, extra) {
+    const real = marco && ps.length ? pesoRealPruebas(ps, marco, ev) : null;
+    const cards = ps.map((p) => {
       const crits = pruebaCrits(p);
       const gs = p.grupos.map(grupoById).filter(Boolean);
-      const total = gs.reduce((t, g) => t + g.alumnos.length, 0);
-      const hechos = gs.reduce((t, g) => t + g.alumnos.filter((a) => p.notas[a.id]).length, 0);
+      const cuenta = g ? [g] : gs;
+      const total = cuenta.reduce((t, x) => t + x.alumnos.length, 0);
+      const hechos = cuenta.reduce((t, x) => t + x.alumnos.filter((a) => p.notas[a.id]).length, 0);
+      const otros = g ? gs.filter((x) => x.id !== g.id) : [];
       const r = real ? real.get(p) : null;
-      return `<tr>
-        <td class="c-nombre"><button class="linkbtn" data-act="selPrueba" data-id="${p.id}">${esc(p.nombre || 'Prueba sin nombre')}</button>${p.fecha ? `<small>${esc(fechaCorta(p.fecha))}</small>` : ''}</td>
-        <td class="c-grupos">${gs.map((g) => esc(g.nombre)).join(', ') || '<span class="g-fail">sin grupo</span>'}</td>
-        <td class="c-crits">${crits.length ? crits.map((c) => (!marco || critByCode(marco, c) ? `<span class="pill">${esc(c)}</span>` : `<span class="pill warn" title="Este criterio no existe en ${esc(marco.nombre)}">${esc(c)} ?</span>`)).join(' ') : '<span class="pill warn" title="Sin criterios, sus notas no cuentan: no se puede calificar">sin criterios</span>'}</td>
-        <td class="c-num">${total ? `${hechos}/${total}` : '–'}</td>
-        <td class="c-peso"><input class="num" type="text" inputmode="decimal" value="${fmtIn(p.peso)}" data-ch="pPesoL" data-id="${p.id}" aria-label="Peso de ${esc(p.nombre || 'la prueba')}"></td>
-        ${real ? `<td class="c-real">${crits.length ? `<span class="barra" style="--w:${Math.min(100, r).toFixed(1)}%"></span>${fmtPct(r)}` : '<span class="muted">0 %</span>'}</td>` : ''}
-        <td class="c-acc"><button class="btn sm" data-act="goCalificar" data-id="${p.id}">Calificar</button></td>
-      </tr>`;
+      const lista = !avisosPrueba(p).some((a) => a.id === 'grupos' || a.id === 'preguntas' || a.id === 'sincrit');
+      return `<article class="pcard">
+        <button class="pcard-main" data-act="abrirP" data-id="${p.id}" title="${lista ? 'Abrir para calificar' : 'Abrir para prepararla'}">
+          <span class="pcard-t">${esc(p.nombre || 'Prueba sin nombre')}</span>
+          <span class="pcard-f">${p.fecha ? esc(fechaCorta(p.fecha)) : ''}</span>
+        </button>
+        <div class="pcard-gr small">${g ? (otros.length ? `También en ${otros.map((x) => esc(x.nombre)).join(', ')}` : '') : gs.map((x) => esc(x.nombre)).join(', ') || '<span class="g-fail">sin grupo</span>'}</div>
+        <div class="pcard-crits">${crits.length ? crits.map((c) => (!marco || critByCode(marco, c) ? `<span class="pill">${esc(c)}</span>` : `<span class="pill warn" title="Este criterio no existe en ${esc(marco.nombre)}">${esc(c)} ?</span>`)).join(' ') : '<span class="pill warn" title="Sin criterios, sus notas no cuentan: no se puede calificar">sin criterios</span>'}</div>
+        <div class="pcard-meta">
+          <span class="pcard-prog" title="Alumnos con nota${g ? ' en ' + esc(g.nombre) : ''}"><span class="barra" style="--w:${total ? (100 * hechos / total).toFixed(1) : 0}%"></span>${total ? `${hechos}/${total}` : '–'} calificados</span>
+          <label class="pcard-peso" title="Cuánto pesa frente a otras pruebas que evalúan los mismos criterios (1 = normal)">Peso <input class="num" type="text" inputmode="decimal" value="${fmtIn(p.peso)}" data-ch="pPesoL" data-id="${p.id}" aria-label="Peso de ${esc(p.nombre || 'la prueba')}"></label>
+          ${real ? `<span class="pcard-real" title="Cuánto cuenta en la nota de la evaluación, según sus criterios y los pesos">Peso real <b>${crits.length ? fmtPct(r) : '0 %'}</b></span>` : ''}
+        </div>
+        <div class="pcard-acc">
+          <button class="btn sm ${lista ? 'primary' : ''}" data-act="goCalificar" data-id="${p.id}">Calificar</button>
+          <button class="btn sm ${lista ? '' : 'primary'}" data-act="goPrueba" data-id="${p.id}">Preparar</button>
+        </div>
+      </article>`;
     }).join('');
-    return `${grupos ? `<h4 class="ptabla-h">${grupos.map((g) => esc(g.nombre)).join(', ')}</h4>` : ''}
-      <div class="gridwrap"><table class="ptabla"><thead><tr>
-        <th class="c-nombre">Prueba</th><th class="c-grupos">Grupos</th><th class="c-crits">Criterios</th><th class="c-num">Calificados</th>
-        <th class="c-peso" title="Cuánto pesa frente a otras pruebas que evalúan los mismos criterios (1 = normal)">Peso</th>
-        ${real ? '<th class="c-real" title="Cuánto cuenta en la nota de la evaluación, según sus criterios y los pesos">Peso real</th>' : ''}<th class="c-acc"></th>
-      </tr></thead><tbody>${filas}</tbody></table></div>`;
+    return `<div class="pcards">${cards}${extra || ''}</div>`;
   }
 
   // Línea del editor: cuánto cuenta esta prueba en su evaluación
@@ -710,7 +883,7 @@
     // Si ninguna otra prueba evalúa sus criterios, su peso no compite con nada: no cambia el peso real
     const sola = conj.every((c) => pruebaCrits(p).every((code) => c.pruebas.filter((x) => pruebaCrits(x).includes(code)).length === 1));
     return `<p class="small" style="margin:0">Peso real en la nota de la ${EVAL_NAME[ev]}: ${partes.join(' · ')} <button class="linkbtn" data-act="volverPruebas">ver todas las pruebas</button></p>
-      ${sola ? `<p class="small muted" style="margin:0">Es la única prueba que evalúa sus criterios, así que su <b>peso</b> no cambia nada. Para que cuente más o menos, cambia el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>.</p>` : ''}`;
+      ${sola ? `<p class="small muted" style="margin:0">Es la única prueba que evalúa sus criterios, así que su <b>peso</b> no cambia nada. Para que cuente más o menos, cambia el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Programación → Criterios</button>.</p>` : ''}`;
   }
 
   // Desplegable de grupos (agrupados por ciclo si hay varios)
@@ -719,7 +892,6 @@
     grupos.forEach((g) => { const m = marcoDeGrupo(g); (porMarco[m.id] = porMarco[m.id] || { m, gs: [] }).gs.push(g); });
     const orden = (m) => S.marcos.indexOf(m);
     const blocks = Object.values(porMarco).sort((a, b) => orden(a.m) - orden(b.m));
-    blocks.forEach((b) => b.gs.sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true })));
     grupos = blocks.flatMap((b) => b.gs);
     const opt = (g) => `<option value="${g.id}" ${g.id === selId ? 'selected' : ''}>${esc(g.nombre)} (${g.alumnos.length})</option>`;
     const inner = blocks.length > 1
@@ -731,6 +903,31 @@
   function fechaCorta(f) {
     const [y, m, d] = f.split('-');
     return d && m ? `${d}/${m}/${y.slice(2)}` : f;
+  }
+
+  // Una prueba abierta: cabecera común y dos apartados, Calificar y Preparar
+  function vistaPrueba(p) {
+    const marco = marcoDePrueba(p);
+    const sub = ui.pSub === 'preparar' ? 'preparar' : 'calificar';
+    if (sub === 'calificar') ui.calPruebaId = p.id;
+    const gs = p.grupos.map(grupoById).filter(Boolean);
+    const volver = ui.pVista === 'grupo' && grupoById(ui.resGrupoId) && p.grupos.includes(ui.resGrupoId) ? grupoById(ui.resGrupoId).nombre : marco ? marcoCorto(marco) : '';
+    return `<div class="noprint" style="margin-bottom:8px"><button class="btn sm" data-act="volverPruebas">← Pruebas${volver ? ' de ' + esc(volver) : ''} · ${EVAL_SHORT[Number(p.eval)] || ''}</button></div>
+    <div class="card phead">
+      <div class="phead-t">
+        <h2>${esc(p.nombre || 'Prueba sin nombre')}</h2>
+        <span class="muted small">${marco ? esc(marco.nombre) + ' · ' : ''}${EVAL_NAME[Number(p.eval)] || ''}${gs.length ? ' · ' + gs.map((g) => esc(g.nombre)).join(', ') : ''}${p.fecha ? ' · ' + esc(fechaCorta(p.fecha)) : ''}</span>
+      </div>
+      <div class="seg phead-sub" role="tablist" aria-label="Apartado de la prueba">
+        <button role="tab" class="${sub === 'calificar' ? 'on' : ''}" aria-selected="${sub === 'calificar'}" data-act="goCalificar" data-id="${p.id}">Calificar</button>
+        <button role="tab" class="${sub === 'preparar' ? 'on' : ''}" aria-selected="${sub === 'preparar'}" data-act="goPrueba" data-id="${p.id}">Preparar</button>
+      </div>
+      <div class="row phead-acc">
+        <button class="btn sm" data-act="dupPrueba" data-id="${p.id}">Duplicar</button>
+        <button class="btn sm danger" data-act="delPrueba" data-id="${p.id}">Eliminar</button>
+      </div>
+    </div>
+    ${sub === 'calificar' ? calificarPrueba(p) : editorPrueba(p)}`;
   }
 
   function editorPrueba(p) {
@@ -760,16 +957,7 @@
         </td>
       </tr>`).join('');
 
-    return `<div class="noprint" style="margin-bottom:8px"><button class="btn sm" data-act="volverPruebas">← Pruebas${marco ? ' de ' + esc(marcoCorto(marco)) : ''} · ${EVAL_SHORT[Number(p.eval)] || ''}</button></div>
-    <div class="card stack">
-      <div class="row between">
-        <h2>${esc(p.nombre || 'Prueba sin nombre')}</h2>
-        <div class="row">
-          <button class="btn primary" data-act="goCalificar" data-id="${p.id}">Calificar →</button>
-          <button class="btn sm" data-act="dupPrueba" data-id="${p.id}">Duplicar</button>
-          <button class="btn sm danger" data-act="delPrueba" data-id="${p.id}">Eliminar</button>
-        </div>
-      </div>
+    return `<div class="card stack">
       <div class="form-grid">
         <label class="field wide">Nombre<input type="text" value="${esc(p.nombre)}" placeholder="p. ej. Examen unidad 2" data-ch="pNombre"></label>
         <label class="field">Fecha<input type="date" value="${esc(p.fecha || '')}" data-ch="pFecha"></label>
@@ -784,7 +972,7 @@
           // Grupos clasificados por los criterios que les aplican. Con un ciclo elegido, los de
           // otros criterios quedan en gris (visibles, para detectar grupos mal configurados).
           const bloques = S.marcos.map((m) => ({
-            m, gs: S.grupos.filter((g) => marcoDeGrupo(g).id === m.id).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true }))
+            m, gs: S.grupos.filter((g) => marcoDeGrupo(g).id === m.id)
           })).filter((b) => b.gs.length);
           return `<div class="gchecks">${bloques.map((b) => {
             const otro = marco && b.m.id !== marco.id;
@@ -852,25 +1040,35 @@
   // Las preguntas sin criterio solo se avisan en el editor: a veces son a propósito
   // (p. ej. puntos de presentación) y no deben frenar cada vez.
   function preCalificar(p) {
+    if (soloLectura()) return abrirCalificar(p);
     const avisos = avisosPrueba(p).filter((a) => a.id !== 'criterios' && !(a.id === 'suma' && p.sumaAceptada === firmaSuma(p)));
-    if (!avisos.length) { ui.calPruebaId = p.id; return go('calificar'); }
+    if (!avisos.length) return abrirCalificar(p);
     // Sin criterios no se puede calificar: se vuelve a la prueba para marcarlos
     if (avisos.some((a) => a.id === 'sincrit')) {
       return openModal(`<header><h2>Faltan los criterios</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
         <p class="small">«${esc(p.nombre || 'Prueba sin nombre')}» no se puede calificar todavía:</p>
         ${avisosHtml(p, avisos, false)}
-        <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" data-act="abrirPrueba" data-id="${p.id}">Ir a la prueba</button></div>`);
+        <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" data-act="abrirPrueba" data-id="${p.id}">Prepararla</button></div>`);
     }
     const suma = avisos.find((a) => a.id === 'suma');
     openModal(`<header><h2>Antes de calificar</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
       <p class="small">Revisa esto en «${esc(p.nombre || 'Prueba sin nombre')}»:</p>
       ${avisosHtml(p, avisos, false)}
       <div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px">
-        <button class="btn" data-act="closeModal">Volver a la prueba</button>
+        <button class="btn" data-act="abrirPrueba" data-id="${p.id}">Volver a prepararla</button>
         <button class="btn" data-act="calificarIgual" data-id="${p.id}">Calificar igualmente</button>
         ${suma ? `<button class="btn primary" data-act="ajustarYCalificar" data-id="${p.id}">${suma.arreglo.corto} y calificar</button>` : ''}
       </div>`);
   }
+
+  // Abrir una prueba en uno de sus apartados
+  function abrirPruebaEn(p, sub) {
+    const cambia = ui.pruebaId !== p.id;
+    ui.pruebaId = p.id; ui.pSub = sub;
+    if (sub === 'calificar') ui.calPruebaId = p.id;
+    go('pruebas', !cambia);
+  }
+  const abrirCalificar = (p) => abrirPruebaEn(p, 'calificar');
 
   function ajustarSobre(p) {
     const max = pruebaMax(p);
@@ -885,37 +1083,31 @@
   /* =========================================================
    * Vista: Calificar
    * ========================================================= */
-  function viewCalificar() {
-    const setup = needSetup();
-    if (setup) return setup;
-    if (!S.pruebas.length) return `<div class="card empty"><p>Primero crea una prueba.</p><button class="btn primary" data-act="go" data-tab="pruebas">Ir a Pruebas</button></div>`;
-    if (!pruebaById(ui.calPruebaId)) ui.calPruebaId = (pruebaById(ui.pruebaId) || S.pruebas[S.pruebas.length - 1]).id;
-    const p = pruebaById(ui.calPruebaId);
-    if (!p.grupos.includes(ui.calGrupoId)) ui.calGrupoId = p.grupos[0] || null;
+  // Apartado «Calificar» de una prueba: la tabla de notas de uno de sus grupos
+  function calificarPrueba(p) {
+    // El grupo: el que se está viendo, si hace la prueba
+    if (!p.grupos.includes(ui.calGrupoId)) ui.calGrupoId = p.grupos.includes(ui.resGrupoId) ? ui.resGrupoId : p.grupos.find(grupoById) || null;
     const g = grupoById(ui.calGrupoId);
 
-    const selPrueba = `<select data-ch="calPrueba">${EVALS.map((e) => {
-      const ps = S.pruebas.filter((x) => Number(x.eval) === e);
-      return ps.length ? `<optgroup label="${EVAL_NAME[e]}">${ps.map((x) => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.nombre || 'Sin nombre')}</option>`).join('')}</optgroup>` : '';
-    }).join('')}</select>`;
-    const selGrupo = p.grupos.length > 1
-      ? grupoSelect('calGrupo', p.grupos.map(grupoById).filter(Boolean), ui.calGrupoId)
+    const gsP = gruposOrdenados().filter((x) => p.grupos.includes(x.id));
+    const selGrupo = gsP.length > 1
+      ? `<div class="seg wrap" aria-label="Grupo">${gsP.map((x) => `<button class="${x.id === ui.calGrupoId ? 'on' : ''}" data-act="calGrupo" data-id="${x.id}" aria-pressed="${x.id === ui.calGrupoId}">${esc(x.nombre)} <span class="muted">${x.alumnos.filter((a) => p.notas[a.id]).length}/${x.alumnos.length}</span></button>`).join('')}</div>`
       : g ? `<span class="pill grey">${esc(g.nombre)}</span>` : '';
     const modo = `<div class="seg" title="Cómo introducir las notas de esta prueba">
         <button class="${p.modo !== 'global' ? 'on' : ''}" data-act="setModo" data-modo="preguntas">Por preguntas</button>
         <button class="${p.modo === 'global' ? 'on' : ''}" data-act="setModo" data-modo="global">Nota global</button></div>`;
 
     let body;
-    if (!g) body = `<div class="empty">Esta prueba no tiene ningún grupo asignado. <button class="btn sm" data-act="goPrueba" data-id="${p.id}">Editar prueba</button></div>`;
-    else if (!g.alumnos.length) body = `<div class="empty">El grupo ${esc(g.nombre)} no tiene alumnos. <button class="btn sm" data-act="go" data-tab="config">Añadir alumnos</button></div>`;
-    else if (!p.preguntas.length) body = `<div class="empty">La prueba no tiene preguntas. <button class="btn sm" data-act="goPrueba" data-id="${p.id}">Definir preguntas</button></div>`;
-    else if (!pruebaCrits(p).length) body = `<div class="empty">La prueba no evalúa ningún criterio: sus notas no contarían. Marca al menos un criterio en sus preguntas para poder calificarla. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Ir a la prueba</button></div>`;
+    if (!g) body = `<div class="empty">Esta prueba no tiene ningún grupo asignado. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
+    else if (!g.alumnos.length) body = `<div class="empty">El grupo ${esc(g.nombre)} no tiene alumnos. <button class="btn sm" data-act="go" data-tab="grupos">Añadir alumnos</button></div>`;
+    else if (!p.preguntas.length) body = `<div class="empty">La prueba no tiene preguntas. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
+    else if (!pruebaCrits(p).length) body = `<div class="empty">La prueba no evalúa ningún criterio: sus notas no contarían. Marca al menos un criterio en sus preguntas para poder calificarla. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
     else body = gridCalificar(p, g);
     const avisoSuma = avisosPrueba(p).filter((a) => a.id === 'suma');
 
     return `<div class="card">
       <div class="toolbar">
-        <div class="picker">${selPrueba}${selGrupo}</div>
+        <div class="picker">${selGrupo}</div>
         ${modo}
       </div>
       ${avisosHtml(p, avisoSuma)}
@@ -942,7 +1134,7 @@
         return `<td class="in"><input type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(v)}" data-a="${a.id}" data-q="${c.id}" data-max="${c.max}" data-r="${r}" data-c="${ci}" aria-label="${esc(a.nombre)} · ${esc(c.label)}"></td>`;
       }).join('');
       const tot = notaPrueba(p, a.id);
-      return `<tr><td class="name" title="${esc(a.nombre + (a.obs ? '\n' + a.obs : ''))}">${esc(a.nombre)}${marcaObs(a)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
+      return `<tr><td class="name">${nombreConEtq(g, a, `<span class="nm" title="${esc(a.nombre)}">${esc(a.nombre)}</span>`)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
     }).join('');
 
     const foot = `<tr><td class="name">Media</td>${cols.map((c) => `<td data-avg="${c.id}">${colAvg(p, g, c.id)}</td>`).join('')}${global ? '' : `<td data-avg="tot">${totAvg(p, g)}</td>`}</tr>`;
@@ -1016,21 +1208,18 @@
   function viewResultados() {
     const setup = needSetup();
     if (setup) return setup;
-    if (!grupoById(ui.resGrupoId)) ui.resGrupoId = S.grupos[0].id;
-    const g = grupoById(ui.resGrupoId);
+    const g = grupoActual();
     const ev = ui.resEval;
 
     const head = `<div class="noprint">
       <div class="toolbar">
-        <div class="picker">${grupoSelect('resGrupo', S.grupos, g.id)}</div>
+        ${navGrupos('resGrupo', g.id)}
         <div class="row">
           <button class="btn" data-act="print">Imprimir</button>
           <button class="btn primary" data-act="exportXlsx">Exportar a Excel</button>
         </div>
       </div>
-      <div class="toolbar">
-        <div class="seg">${[...EVALS, 'F'].map((e) => `<button class="${String(e) === String(ev) ? 'on' : ''}" data-act="resEval" data-ev="${e}">${EVAL_SHORT[e]}</button>`).join('')}</div>
-      </div>
+      ${cabLista(`Resultados de <b>${esc(g.nombre)}</b> <span class="muted small">${esc(marcoDeGrupo(g).nombre)}</span>`, [...EVALS, 'F'], 'resEval', ev)}
     </div>
     <h3 class="printonly">${esc(g.nombre)} · ${ev === 'F' ? 'Final' : EVAL_NAME[ev]}</h3>`;
 
@@ -1051,7 +1240,7 @@
     }
     const head = `<tr><th class="name">Alumno/a</th>${all.map((c) => thCrit(marco, c, evaluado.has(c), `Sin evaluar en ninguna prueba de la ${EVAL_NAME[ev]}`)).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
-      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button>${marcaObs(a)}</td>
+      <td class="name">${nombreConEtq(g, a, `<button class="nm" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}">${esc(a.nombre)}</button>`)}</td>
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="${gradeClass(v)}">${nbtn(fmt(v), { k: 'crit', a: a.id, ev, c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloqueo ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'ev', a: a.id, ev })}</td>
       ${bloqueo ? '<td class="tot"></td>' : tdBoletin(a, r.nota, ev, marco, { k: 'bol', a: a.id, ev })}</tr>`).join('');
@@ -1096,7 +1285,7 @@
     const evaluado = new Set(all.filter((c) => res.some((x) => x.r.crits[c])));
     const head = `<tr><th class="name">Alumno/a</th>${EVALS.map((e) => `<th>${EVAL_SHORT[e]}</th>`).join('')}${all.map((c) => evaluado.has(c) ? `<th class="dim" title="Nota del criterio en todo el curso">${esc(c)}</th>` : thCrit(marco, c, false, 'Sin evaluar en ninguna prueba del curso', 'dim')).join('')}<th class="tot">Final</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
-      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button>${marcaObs(a)}</td>
+      <td class="name">${nombreConEtq(g, a, `<button class="nm" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}">${esc(a.nombre)}</button>`)}</td>
       ${EVALS.map((e) => `<td class="${gradeClass(r.evs[e].nota)}">${nbtn(fmt(r.evs[e].nota), { k: 'ev', a: a.id, ev: e })}</td>`).join('')}
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="dim">${nbtn(fmt(v), { k: 'crit', a: a.id, ev: 'C', c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloq ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'fin', a: a.id })}</td>${bloq ? '<td class="tot"></td>' : tdBoletin(a, r.nota, 'F', marco, { k: 'bolF', a: a.id })}</tr>`).join('');
@@ -1108,6 +1297,51 @@
       <p class="small muted" style="margin-top:8px">${continua
         ? 'Cálculo de la nota final: evaluación continua, con todos los criterios y pruebas del curso.'
         : `Cálculo de la nota final: media de las evaluaciones con su nota ${S.settings.arrastre === 'boletin' ? 'del boletín' : 'exacta'} (pesos ${w[1]} · ${w[2]} · ${w[3]}).`} Boletín final: ${esc(nombreRegla(reglaDe('F')).toLowerCase())}. Pulsa una nota para ver de dónde sale (y el boletín, para ajustarlo a mano ✎). Se cambia en Ajustes.</p>`;
+  }
+
+  /* Editor de las etiquetas de un alumno: en un popover (desde las tablas) o dentro de su ficha */
+  function etqEditorHtml(g, a) {
+    const mias = a.etq || [];
+    if (soloLectura()) return mias.length ? `<div class="etqs">${mias.map(galleta).join('')}</div>` : '<p class="small muted">Sin etiquetas.</p>';
+    const d = `data-g="${g.id}" data-id="${a.id}"`;
+    const otras = Object.keys(S.etiquetas).filter((t) => !mias.includes(t)).sort((x, y) => x.localeCompare(y, 'es'));
+    return `<div class="etq-ed">
+      ${mias.length ? `<ul class="etq-lista">${mias.map((t) => `<li>${galleta(t)}
+          <span class="etq-colores" role="group" aria-label="Color de «${esc(t)}»">${ETQ_COLORES.map((nom, i) => `<button type="button" class="etq-color c${i}${i === colorEtq(t) ? ' on' : ''}" data-act="etqColor" ${d} data-n="${esc(t)}" data-c="${i}" title="${nom}" aria-label="${nom}" aria-pressed="${i === colorEtq(t)}"></button>`).join('')}</span>
+          <button type="button" class="btn icon ghost danger" data-act="etqQuitar" ${d} data-n="${esc(t)}" title="Quitar «${esc(t)}» a ${esc(a.nombre)}" aria-label="Quitar «${esc(t)}»">✕</button></li>`).join('')}</ul>` : ''}
+      <div class="etq-nueva"><input type="text" class="etq-in" ${d} maxlength="${ETQ_MAX}" placeholder="Nueva etiqueta (p. ej. NEAE)" aria-label="Nueva etiqueta para ${esc(a.nombre)}" autocomplete="off">
+        <button type="button" class="btn sm primary" data-act="etqAdd" ${d}>Añadir</button></div>
+      ${otras.length ? `<div class="etq-sug"><span class="small muted">Ya usadas en el curso:</span> ${otras.map((t) => `<button type="button" class="etq c${colorEtq(t)}" data-act="etqAdd" ${d} data-n="${esc(t)}" title="Añadir «${esc(t)}» a ${esc(a.nombre)}"><span>+ ${esc(t)}</span></button>`).join('')}</div>` : ''}
+      ${mias.length ? '<p class="small muted etq-nota">El color de una etiqueta es el mismo en todos los alumnos.</p>' : ''}
+    </div>`;
+  }
+  const alumnoDe = (d) => { const g = grupoById(d.g); return g && g.alumnos.find((x) => x.id === d.id); };
+  function abrirEtq(d, anchor) {
+    const g = grupoById(d.g), a = alumnoDe(d);
+    if (!a) return;
+    openPopover(anchor, `<div class="pop-head">
+        <div><b>Etiquetas</b><span class="muted small">${esc(a.nombre)} · ${esc(g.nombre)}</span></div>
+        <button type="button" class="btn icon ghost pop-close" data-act="closePopover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="pop-body">${etqEditorHtml(g, a)}</div>`);
+    $('#popover').setAttribute('aria-label', `Etiquetas de ${a.nombre}`);
+  }
+  // Tras cambiar una etiqueta: guardar y volver a pintar sin perder el sitio (ficha o popover)
+  function trasEtq(d, el) {
+    save();
+    if (el.closest('#modal')) {
+      const m = $('#modal'), y = m.scrollTop;
+      ui.obsCambiada = true; // las tablas se repintan al cerrar la ficha
+      showFicha(d.id);
+      m.scrollTop = y;
+      m.querySelector('.etq-in')?.focus({ preventScroll: true });
+      return;
+    }
+    const scrolls = [...document.querySelectorAll('#app .gridwrap, #app .alist')].map((x) => [x.scrollTop, x.scrollLeft]);
+    render();
+    document.querySelectorAll('#app .gridwrap, #app .alist').forEach((x, i) => { if (scrolls[i]) [x.scrollTop, x.scrollLeft] = scrolls[i]; });
+    const anc = document.querySelector(`#app [data-act="etqEdit"][data-id="${d.id}"]`);
+    if (anc) { abrirEtq(d, anc); $('#popover .etq-in')?.focus({ preventScroll: true }); }
   }
 
   function showFicha(alumnoId) {
@@ -1135,29 +1369,52 @@
         ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fmt(fin.evs[e].nota) || '—'}</b></div>`).join('')}
         <div><small>Final</small><b class="${fin.nota < 5 ? 'g-fail' : ''}">${fmt(fin.nota) || '—'}</b></div>
       </div>
-      <label class="field ficha-obs">Observaciones
-        <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia…">${esc(a.obs || '')}</textarea></label>
+      <div class="ficha-etq"><span class="field-l">Etiquetas</span>${etqEditorHtml(g, a)}</div>
+      <label class="field ficha-obs">Anotaciones
+        <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia… Solo se ven aquí, en la ficha.">${esc(a.obs || '')}</textarea></label>
       ${evRows ? `<table class="ficha-crit">${evRows}</table>` : '<p class="muted">Sin notas todavía.</p>'}`);
   }
 
   /* =========================================================
    * Vista: Ajustes
    * ========================================================= */
-  const CFG_TABS = [
-    ['grupos', 'Grupos y alumnos'],
+  /* Pestañas de la cabecera desde 1.13.0: Grupos (grupos y alumnos), Programación (criterios,
+   * porcentajes y cálculo de notas) y Ajustes (datos y copias, contraseña, apariencia). */
+  const PROG_TABS = [
     ['criterios', 'Criterios'],
-    ['calculo', 'Cálculo de notas'],
-    ['datos', 'Datos y copias'],
-    ['seguridad', 'Contraseña'],
-    ['apariencia', 'Apariencia']
+    ['calculo', 'Cálculo de notas']
   ];
+  const CFG_TABS = [
+    ['datos', 'Datos y copias'],
+    ['curso', 'Curso'],
+    ['seguridad', 'Contraseña'],
+    ['aplicacion', 'Aplicación'],
+    ['peligro', 'Zona de peligro', 'peligro']
+  ];
+  // En qué pestaña está cada sección (para los enlaces del tipo goCfg)
+  const PESTANA_DE = { grupos: 'grupos', criterios: 'programacion', calculo: 'programacion', datos: 'config', curso: 'config', seguridad: 'config', aplicacion: 'config', apariencia: 'config', peligro: 'config' };
+  const subtabs = (tabs, sel, label) => `<nav class="subtabs" aria-label="${label}">${tabs.map(([k, t, cls]) =>
+    `<button class="${k === sel ? 'on' : ''} ${cls || ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>`;
+
+  function viewGrupos() { return cfgGrupos(); }
+
+  function viewProgramacion() {
+    if (!PROG_TABS.some(([k]) => k === ui.progTab)) ui.progTab = 'criterios';
+    const views = { criterios: cfgCriterios, calculo: cfgCalculo };
+    return subtabs(PROG_TABS, ui.progTab, 'Secciones de la programación') + views[ui.progTab]();
+  }
 
   function viewConfig() {
-    if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'grupos';
-    const views = { grupos: cfgGrupos, criterios: cfgCriterios, calculo: cfgCalculo, datos: cfgDatos, seguridad: cfgSeguridad, apariencia: cfgApariencia };
-    return `<nav class="subtabs" aria-label="Secciones de ajustes">${CFG_TABS.map(([k, t]) =>
-      `<button class="${k === ui.cfgTab ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>
-      ${views[ui.cfgTab]()}`;
+    if (ui.cfgTab === 'apariencia') ui.cfgTab = 'aplicacion'; // 1.14.0: Apariencia está dentro de Aplicación
+    if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'datos';
+    const views = { datos: cfgDatos, curso: cfgCurso, seguridad: cfgSeguridad, aplicacion: cfgAplicacion, peligro: cfgPeligro };
+    if (ARCH) {
+      const desdeActual = (que) => () => `<div class="card narrow"><p class="small">${que} Para hacerlo, <button class="linkbtn" data-act="volverActual">vuelve al curso actual</button>.</p></div>`;
+      views.datos = views.curso = cfgDatosArchivo;
+      views.seguridad = desdeActual('La contraseña protege todos los cursos a la vez.');
+      views.peligro = desdeActual('Borrar datos se hace desde el curso actual.');
+    }
+    return subtabs(CFG_TABS, ui.cfgTab, 'Secciones de ajustes') + views[ui.cfgTab]();
   }
 
   // ---- Grupos y alumnos: lista a la izquierda, detalle a la derecha ----
@@ -1170,14 +1427,21 @@
     if (!grupoById(ui.cfgGrupoId)) ui.cfgGrupoId = S.grupos[0].id;
     const g = grupoById(ui.cfgGrupoId);
 
-    // Lista agrupada por ciclo y ordenada por nombre
+    // Lista agrupada por ciclo, en el orden del profesor (se cambia con las flechas)
     const bloques = S.marcos.map((m) => ({
-      m, gs: S.grupos.filter((x) => marcoDeGrupo(x).id === m.id).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+      m, gs: S.grupos.filter((x) => marcoDeGrupo(x).id === m.id)
     })).filter((b) => b.gs.length);
-    const lista = bloques.map((b) => `<h4>${esc(marcoCorto(b.m) || b.m.nombre)}</h4>` + b.gs.map((x) => `
-      <button class="item compact ${x.id === g.id ? 'active' : ''}" data-act="cfgGrupo" data-id="${x.id}">
-        <b>${esc(x.nombre)}</b><span>${x.alumnos.length}</span>
-      </button>`).join('')).join('');
+    const ro = soloLectura();
+    const conOrden = !ro && (bloques.length > 1 || bloques.some((x) => x.gs.length > 1));
+    const flechas = (act, id, i, n, que) => !conOrden ? '' : n < 2 ? '<span class="ord vacio" aria-hidden="true"></span>' : `<span class="ord">
+        <button class="ord-b" data-act="${act}" data-id="${esc(id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Subir ${esc(que)}" aria-label="Subir ${esc(que)}">▲</button><button class="ord-b" data-act="${act}" data-id="${esc(id)}" data-d="1" ${i === n - 1 ? 'disabled' : ''} title="Bajar ${esc(que)}" aria-label="Bajar ${esc(que)}">▼</button></span>`;
+    const lista = bloques.map((b, bi) => `<div class="plist-m"><h4>${esc(marcoCorto(b.m) || b.m.nombre)}</h4>${flechas('ordMarco', b.m.id, bi, bloques.length, marcoCorto(b.m) || b.m.nombre)}</div>` + b.gs.map((x, i) => `
+      <div class="plist-g">
+        <button class="item compact ${x.id === g.id ? 'active' : ''}" data-act="cfgGrupo" data-id="${x.id}">
+          <b>${esc(x.nombre)}</b><span>${x.alumnos.length}</span>
+        </button>${flechas('ordGrupo', x.id, i, b.gs.length, x.nombre)}
+      </div>`).join('')).join('')
+      + (bloques.length > 1 || S.grupos.length > 1 ? '<p class="small muted plist-nota">Con las flechas ordenas ciclos y grupos: ese orden se usa en Pruebas y en Resultados.</p>' : '');
 
     const detalle = `<div class="card stack">
         <div class="row between">
@@ -1195,8 +1459,8 @@
           <h3>Alumnos <span class="pill grey">${g.alumnos.length}</span></h3>
           ${g.alumnos.length > 1 ? `<button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>` : ''}
         </div>
-        ${g.alumnos.length ? `<div class="alist-h"><span>Nombre</span><span>Observaciones <span class="muted">(adaptaciones, seguimiento…; solo en este dispositivo)</span></span></div>
-          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><textarea rows="1" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Sin observaciones" aria-label="Observaciones de ${esc(a.nombre)}">${esc(a.obs || '')}</textarea><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></li>`).join('')}</ul>`
+        ${g.alumnos.length ? `<div class="alist-h"><span>Nombre</span><span>Etiquetas <span class="muted">(NEAE, refuerzo…; las anotaciones, en su ficha)</span></span></div>
+          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><div class="alist-etq">${etqsHtml(g, a)}</div><span class="alist-acc"><button class="btn sm ghost" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}${a.obs ? ' (tiene anotaciones)' : ''}">Ficha${a.obs ? ' ·<span aria-hidden="true">✎</span>' : ''}</button><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></span></li>`).join('')}</ul>`
           : '<p class="muted small">Este grupo no tiene alumnos.</p>'}
         <details ${g.alumnos.length ? '' : 'open'}>
           <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
@@ -1332,7 +1596,7 @@
         <h3 style="color:var(--ink)">Cómo se calcula</h3>
         <p><b>Criterio en una prueba:</b> puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10.</p>
         <p><b>Criterio en una evaluación:</b> media de sus notas en las pruebas de la evaluación (ponderada por el peso de cada prueba).</p>
-        <p><b>Nota de la evaluación:</b> media de los criterios evaluados. Todos cuentan igual, salvo que en esa evaluación escribas el porcentaje de cada uno (por ciclo, en <button class="linkbtn" data-act="cfgTab" data-t="criterios">Ajustes → Criterios</button>); entonces tienen que sumar 100 %, y si no, la evaluación no se calcula.</p>
+        <p><b>Nota de la evaluación:</b> media de los criterios evaluados. Todos cuentan igual, salvo que en esa evaluación escribas el porcentaje de cada uno (por ciclo, en <button class="linkbtn" data-act="cfgTab" data-t="criterios">Programación → Criterios</button>); entonces tienen que sumar 100 %, y si no, la evaluación no se calcula.</p>
         <p><b>Peso real de una prueba:</b> no se escribe; sale de los criterios que evalúa y de los pesos. Se ve en la tabla de <button class="linkbtn" data-act="go" data-tab="pruebas">Pruebas</button>.</p>
         <p><b>Pruebas sin criterios:</b> no se pueden calificar, y si ya tienen notas, la evaluación no se calcula hasta que se les marque al menos uno.</p>
         <p><b>Nota final:</b> media ponderada de las evaluaciones (con su nota exacta o la del boletín, según lo elegido arriba) o, en evaluación continua, media de los criterios con todas las pruebas del curso.</p>
@@ -1359,23 +1623,12 @@
   // ---- Datos y copias ----
   function cfgDatos() {
     const last = S.lastBackup ? new Date(S.lastBackup).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : null;
-    const ins = window.Instalar ? Instalar.estado() : { instalada: false, puedePrompt: false, ios: false, plataforma: 'escritorio' };
     return `<div class="card narrow stack">
-      <div>
-        <h3>Instalar como aplicación</h3>
-        ${ins.instalada
-          ? `<p class="small"><span class="ok-dot"></span> <b>Estás usando la app instalada.</b> Ábrela siempre desde su icono.</p>`
-          : `<p class="small">Instalada tiene su propio icono, funciona sin conexión y <b>protege mejor los datos</b>: ${ins.ios ? 'en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps de la pantalla de inicio.' : 'el navegador no los borra al hacer limpieza de espacio.'}</p>
-             <div class="row"><button class="btn primary" data-act="instalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button></div>`}
-        <p class="small muted" id="persist-status" style="margin-top:8px"></p>
-        <p class="small" style="margin-top:6px"><button class="linkbtn" data-act="verGuia">Ver la guía de inicio</button>: por qué instalarla, ponerle contraseña y guardar copias.</p>
-      </div>
-      <hr class="sep">
       <div>
         <h3>Copia de seguridad</h3>
         <p class="small">Los datos se guardan <b>solo en este dispositivo</b> (no se suben a internet). Guarda una copia a menudo, y úsala también para pasar los datos del ordenador al móvil o al revés.</p>
         <p class="small muted">${last ? 'Última copia: ' + esc(last) : 'Todavía no has guardado ninguna copia.'}</p>
-        <label class="field" style="max-width:420px">Nombre del curso (aparece en el nombre de los archivos)<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Francés 2026-27" data-ch="curso"></label>
+        <p class="small muted">Los archivos se llaman como el curso${S.curso ? ` («${esc(S.curso)}»)` : ''}: se cambia en <button class="linkbtn" data-act="cfgTab" data-t="curso">Curso</button>.</p>
         <div class="row" style="margin-top:10px">
           <button class="btn primary" data-act="backup">${CLAVE ? 'Guardar copia cifrada' : 'Guardar copia'}</button>
           <label class="btn">Cargar copia<input type="file" accept=".json,application/json" data-ch="restore" hidden></label>
@@ -1389,16 +1642,61 @@
         <p class="small">Un Excel con las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios.</p>
         <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
       </div>
+    </div>`;
+  }
+
+  // ---- Curso: su nombre, cerrarlo y el archivo de cursos cerrados ----
+  function cfgCurso() {
+    return `<div class="card narrow stack">
+      <div>
+        <h3>Nombre del curso</h3>
+        <label class="field" style="max-width:420px">Aparece en el nombre de las copias y del Excel<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Francés 2026-27" data-ch="curso"></label>
+      </div>
+      <hr class="sep">
+      ${cfgCursosCerrados()}
+    </div>`;
+  }
+
+  // ---- Aplicación: apariencia, instalar, guía, manual y versión ----
+  function cfgAplicacion() {
+    const ins = window.Instalar ? Instalar.estado() : { instalada: false, puedePrompt: false, ios: false, plataforma: 'escritorio' };
+    return `<div class="card narrow stack">
+      ${cfgApariencia()}
       <hr class="sep">
       <div>
-        <h3>Probar y empezar de cero</h3>
-        <p class="small">Los datos de ejemplo y «Borrar todo» sustituyen todo lo que hay en este dispositivo. Guarda antes una copia.</p>
-        <div class="row">
-          <button class="btn" data-act="demo">Cargar datos de ejemplo</button>
-          <button class="btn danger" data-act="reset">Borrar todo</button>
+        <h3>Instalar como aplicación</h3>
+        ${ins.instalada
+          ? `<p class="small"><span class="ok-dot"></span> <b>Estás usando la app instalada.</b> Ábrela siempre desde su icono.</p>`
+          : `<p class="small">Instalada tiene su propio icono, funciona sin conexión y <b>protege mejor los datos</b>: ${ins.ios ? 'en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps de la pantalla de inicio.' : 'el navegador no los borra al hacer limpieza de espacio.'}</p>
+             <div class="row"><button class="btn primary" data-act="instalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button></div>`}
+        <p class="small muted" id="persist-status" style="margin-top:8px"></p>
+        <p class="small" style="margin-top:6px"><button class="linkbtn" data-act="verGuia">Ver la guía de inicio</button>: por qué instalarla, ponerle contraseña y guardar copias.</p>
+      </div>
+      <hr class="sep">
+      <p class="small"><button class="linkbtn" data-act="manual" data-s="empezar">Manual de uso</button>: cómo se usa la app, cómo se calculan las notas y una chuleta para imprimir.</p>
+      <p class="small muted">Carnet de notes · <button class="linkbtn" data-act="novedades">versión ${esc(window.APP_VERSION || '')}</button>${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
+    </div>`;
+  }
+
+  // ---- Zona de peligro: borrar todo (con confirmación escrita, como al borrar un repositorio) ----
+  function cfgPeligro() {
+    const R = raiz(), arch = (R.archivo || []).length;
+    const nA = S.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    return `<div class="card narrow stack peligro-card">
+      <div>
+        <h3>Borrar todos los datos</h3>
+        <p class="small">Deja la app vacía, como recién instalada. Se borra de este dispositivo:</p>
+        <ul class="small conseq">
+          <li>El curso actual: <b>${S.grupos.length} grupos, ${nA} alumnos y ${S.pruebas.length} pruebas</b>, con sus notas, etiquetas y anotaciones.</li>
+          ${arch ? `<li><b>${arch === 1 ? 'El curso cerrado' : `Los ${arch} cursos cerrados`}</b> del archivo.</li>` : ''}
+          ${CLAVE ? '<li>La <b>contraseña</b>.</li>' : ''}
+        </ul>
+        <p class="small"><b>No se puede deshacer.</b> Solo podrás recuperar los datos desde una copia de seguridad.</p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" data-act="backup">Guardar antes una copia</button>
+          <button class="btn danger-solid" data-act="reset">Borrar todos los datos…</button>
         </div>
       </div>
-      <p class="small muted">Carnet de notes · <button class="linkbtn" data-act="novedades">versión ${esc(window.APP_VERSION || '')}</button>${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
     </div>`;
   }
 
@@ -1460,7 +1758,7 @@
 
   // ---- Apariencia ----
   function cfgApariencia() {
-    return `<div class="card narrow">
+    return `<div>
       <h3>Tema</h3>
       <div class="radio-list">
         ${[['auto', 'Automático', 'Como el sistema del dispositivo'], ['claro', 'Claro', ''], ['oscuro', 'Oscuro', '']].map(([v, t, sub]) => `<label><input type="radio" name="tema" value="${v}" ${window.Tema && Tema.get() === v ? 'checked' : ''} data-ch="tema"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span></label>`).join('')}
@@ -1477,16 +1775,18 @@
 
   function newPrueba() {
     const last = S.pruebas[S.pruebas.length - 1];
-    // Se crea en la materia y la evaluación que se están viendo, con los grupos de esa materia
-    const m = ui.pruebasMarcoId && ui.pruebasMarcoId !== '-' ? marcoById(ui.pruebasMarcoId) : null;
+    // Se crea en la evaluación que se está viendo: por grupo, para ese grupo; por materia, para
+    // todos los grupos de esa materia (se pueden quitar al prepararla)
+    const g = ui.pVista === 'grupo' ? grupoById(ui.resGrupoId) : null;
+    const m = !g && ui.pruebasMarcoId && ui.pruebasMarcoId !== '-' ? marcoById(ui.pruebasMarcoId) : null;
     const p = {
       id: uid(), nombre: '', fecha: today(), eval: EVALS.includes(ui.pruebasEval) ? ui.pruebasEval : 1,
-      grupos: m ? S.grupos.filter((g) => marcoDeGrupo(g) === m).map((g) => g.id) : S.grupos.length === 1 ? [S.grupos[0].id] : [],
+      grupos: g ? [g.id] : m ? S.grupos.filter((x) => marcoDeGrupo(x) === m).map((x) => x.id) : S.grupos.length === 1 ? [S.grupos[0].id] : [],
       peso: 1, sobre: last ? Number(last.sobre) || 10 : 10, modo: 'preguntas', preguntas: [], notas: {}
     };
     S.pruebas.push(p);
-    ui.pruebaId = p.id;
-    save(); render();
+    ui.pruebaId = p.id; ui.pSub = 'preparar';
+    save(); render(); window.scrollTo(0, 0);
     setTimeout(() => $('[data-ch="pNombre"]')?.focus(), 0);
   }
 
@@ -1514,34 +1814,116 @@
     save(); render();
   }
 
+  // Sección del manual que corresponde a la pantalla actual
+  function seccionManual() {
+    if (ARCH) return 'cerrar-curso';
+    if (ui.tab === 'pruebas') return ui.pruebaId ? (ui.pSub === 'preparar' ? 'pruebas' : 'calificar') : 'peso-real';
+    if (ui.tab === 'resultados') return 'resultados';
+    if (ui.tab === 'grupos') return 'grupos';
+    if (ui.tab === 'programacion') return ui.progTab === 'calculo' ? 'final' : 'porcentajes';
+    return { datos: 'copias', curso: 'cerrar-curso', seguridad: 'contrasena', aplicacion: 'que-es', peligro: 'copias' }[ui.cfgTab] || 'empezar';
+  }
+
+  // Recordar la sección elegida dentro de Programación o de Ajustes
+  function ponerSeccion(t) {
+    if (PESTANA_DE[t] === 'programacion') { ui.progTab = t; localStorage.setItem(KEY + ':progTab', t); }
+    else if (PESTANA_DE[t] === 'config') { ui.cfgTab = t; localStorage.setItem(KEY + ':cfgTab', t); }
+  }
+
+  // Mover una materia (entre las que tienen grupos) o un grupo (dentro de su materia)
+  function moverMarco(id, d) {
+    const usados = S.marcos.filter((m) => S.grupos.some((g) => marcoDeGrupo(g) === m));
+    const i = usados.findIndex((m) => m.id === id), j = i + d;
+    if (i < 0 || j < 0 || j >= usados.length) return;
+    const a = S.marcos.indexOf(usados[i]), b = S.marcos.indexOf(usados[j]);
+    [S.marcos[a], S.marcos[b]] = [S.marcos[b], S.marcos[a]];
+    save(); render();
+  }
+  function moverGrupo(id, d) {
+    const g = grupoById(id);
+    const hermanos = S.grupos.filter((x) => marcoDeGrupo(x) === marcoDeGrupo(g));
+    const i = hermanos.indexOf(g), j = i + d;
+    if (j < 0 || j >= hermanos.length) return;
+    const a = S.grupos.indexOf(g), b = S.grupos.indexOf(hermanos[j]);
+    [S.grupos[a], S.grupos[b]] = [S.grupos[b], S.grupos[a]];
+    save(); render();
+    document.querySelector(`[data-act="ordGrupo"][data-id="${id}"][data-d="${d}"]:not(:disabled)`)?.focus();
+  }
+
   const actions = {
+    manual: (d) => window.open('manual.html#' + (d.s || seccionManual()), '_blank', 'noopener'),
+    abrirCerrarCurso: () => abrirCerrarCurso(),
+    cerrarCursoOk: () => cerrarCurso(),
+    verCurso: (d) => verCurso(d.id),
+    volverActual: () => volverActual(),
+    permitirCambios: () => {
+      if (!ARCH) return;
+      if (!confirm('¿Permitir cambios en este curso cerrado? Úsalo solo para corregir algo (por ejemplo, una nota mal puesta). Los cambios se guardan en el curso cerrado.')) return;
+      ARCH.editable = true; render(); toast('Puedes corregir el curso. Pulsa «Terminar de corregir» al acabar.');
+    },
+    terminarCambios: () => { if (!ARCH) return; ARCH.editable = false; closeModal(); render(); toast('El curso vuelve a ser de solo consulta'); },
+    exportarCurso: (d) => exportarCurso(d.id),
+    borrarCurso: (d) => borrarCurso(d.id),
     go: (d) => go(d.tab),
-    goCfg: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); go('config'); },
+    goCfg: (d) => { ponerSeccion(d.t); go(PESTANA_DE[d.t] || 'config'); },
+    // El logo y el nombre llevan al inicio: la lista de pruebas del grupo en el que se estaba
+    inicio: () => { closeModal(); closePopover(); ui.pruebaId = null; go('pruebas'); },
+    ordMarco: (d) => moverMarco(d.id, Number(d.d)),
+    ordGrupo: (d) => moverGrupo(d.id, Number(d.d)),
+    // Los datos de ejemplo solo se cargan con la app vacía (nunca encima de datos de verdad)
     demo: () => {
-      if ((S.pruebas.length || S.grupos.length) && !confirm('Esto sustituye TODOS los datos actuales por datos de ejemplo. ¿Seguro?')) return;
-      S = demoState(); save(); go('resultados');
+      if (!appVacia()) return toast('Los datos de ejemplo solo se pueden cargar con la app vacía');
+      const autolock = S.settings.autolock;
+      S = demoState(); S.settings.autolock = autolock; save(); go('resultados');
       toast('Datos de ejemplo cargados');
     },
-    selPrueba: (d) => { ui.pruebaId = d.id; render(); window.scrollTo(0, 0); },
-    pMarco: (d) => { ui.pruebasMarcoId = d.id; render(); },
-    pEvalSel: (d) => { ui.pruebasEval = Number(d.ev); render(); },
+    selPrueba: (d) => abrirPruebaEn(pruebaById(d.id), 'preparar'),
+    abrirP: (d) => {
+      const p = pruebaById(d.id);
+      const lista = !avisosPrueba(p).some((a) => a.id === 'grupos' || a.id === 'preguntas' || a.id === 'sincrit');
+      if (lista) preCalificar(p); else abrirPruebaEn(p, 'preparar');
+    },
+    pVista: (d) => {
+      ui.pVista = d.v === 'grupo' ? 'grupo' : 'materia';
+      // Al pasar a «por grupo», el de la materia que se estaba viendo
+      const m = marcoById(ui.pruebasMarcoId), g = grupoById(ui.resGrupoId);
+      if (ui.pVista === 'grupo' && m && (!g || marcoDeGrupo(g) !== m)) ui.resGrupoId = (gruposOrdenados().find((x) => marcoDeGrupo(x) === m) || {}).id || ui.resGrupoId;
+      render();
+    },
+    pGrupoNav: (d) => { ui.resGrupoId = d.id; ui.pruebasMarcoId = marcoDeGrupo(grupoById(d.id)).id; render(); },
+    verSinGrupo: () => { ui.pVista = 'materia'; ui.pruebasMarcoId = '-'; render(); },
+    pMarco: (d) => {
+      ui.pruebasMarcoId = d.id;
+      // El grupo de trabajo pasa a uno de esa materia (para Resultados y la vista por grupo)
+      const m = marcoById(d.id), g = grupoById(ui.resGrupoId);
+      if (m && (!g || marcoDeGrupo(g) !== m)) ui.resGrupoId = (gruposOrdenados().find((x) => marcoDeGrupo(x) === m) || {}).id || ui.resGrupoId;
+      render();
+    },
+    pEvalSel: (d) => { ui.pruebasEval = Number(d.ev); if (ui.resEval !== 'F') ui.resEval = ui.pruebasEval; render(); },
     volverPruebas: () => {
       const p = curP();
-      if (p) { ui.pruebasEval = Number(p.eval) || 1; const m = marcoDePrueba(p); ui.pruebasMarcoId = m ? m.id : '-'; }
+      if (p) {
+        ui.pruebasEval = Number(p.eval) || 1;
+        const m = marcoDePrueba(p); ui.pruebasMarcoId = m ? m.id : '-';
+        // Por grupo: el grupo que se estaba calificando
+        if (p.grupos.includes(ui.calGrupoId)) ui.resGrupoId = ui.calGrupoId;
+        else if (!p.grupos.includes(ui.resGrupoId) && p.grupos.find(grupoById)) ui.resGrupoId = p.grupos.find(grupoById);
+        if (!m && ui.pVista === 'grupo') ui.pVista = 'materia';
+      }
       ui.pruebaId = null; render();
     },
     verPruebas: (d) => { ui.pruebaId = null; ui.pruebasMarcoId = d.m; ui.pruebasEval = Number(d.ev) || 1; go('pruebas'); },
-    abrirPrueba: (d) => { closeModal(); ui.pruebaId = d.id; go('pruebas'); },
+    abrirPrueba: (d) => { closeModal(); abrirPruebaEn(pruebaById(d.id), 'preparar'); },
     newPrueba,
     goCalificar: (d) => preCalificar(pruebaById(d.id)),
     calificarIgual: (d) => {
       const p = pruebaById(d.id);
       if (sumaDescuadrada(p)) { p.sumaAceptada = firmaSuma(p); save(); } // no volver a preguntar mientras no cambie
-      closeModal(); ui.calPruebaId = p.id; go('calificar');
+      closeModal(); abrirCalificar(p);
     },
     ajustarYCalificar: (d) => {
       const p = pruebaById(d.id);
-      ajustarSobre(p); closeModal(); ui.calPruebaId = p.id; go('calificar');
+      ajustarSobre(p); closeModal(); abrirCalificar(p);
       toast(`Ahora se califica sobre ${n2(p.sobre)}`);
     },
     ajustarSobre: (d) => {
@@ -1549,14 +1931,14 @@
       ajustarSobre(p); render();
       toast(`Ahora se califica sobre ${n2(p.sobre)}`);
     },
-    goPrueba: (d) => { ui.pruebaId = d.id; go('pruebas'); },
+    goPrueba: (d) => abrirPruebaEn(pruebaById(d.id), 'preparar'),
     dupPrueba: (d) => {
       const p = pruebaById(d.id);
       const c = JSON.parse(JSON.stringify(p));
       c.id = uid(); c.nombre = (p.nombre || 'Prueba') + ' (copia)'; c.notas = {}; delete c.sumaAceptada;
       const map = {};
       c.preguntas.forEach((q) => { const nid = uid(); map[q.id] = nid; q.id = nid; });
-      S.pruebas.push(c); ui.pruebaId = c.id; save(); render();
+      S.pruebas.push(c); ui.pruebaId = c.id; ui.pSub = 'preparar'; save(); render(); window.scrollTo(0, 0);
       toast('Prueba duplicada (sin notas)');
     },
     delPrueba: (d) => {
@@ -1590,15 +1972,35 @@
       q.criterios = q.criterios.includes(d.code) ? q.criterios.filter((c) => c !== d.code) : [...q.criterios, d.code].sort(cmpCode);
       save(); render();
     },
-    calGrupo: (d) => { ui.calGrupoId = d.id; render(); },
+    calGrupo: (d) => { ui.calGrupoId = ui.resGrupoId = d.id; render(); },
     setModo: (d) => {
       const p = pruebaById(ui.calPruebaId);
       if (p.modo === d.modo) return;
       p.modo = d.modo; save(); render();
     },
-    resGrupo: (d) => { ui.resGrupoId = d.id; render(); },
-    resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); render(); },
+    resGrupo: (d) => { ui.resGrupoId = d.id; ui.pruebasMarcoId = marcoDeGrupo(grupoById(d.id)).id; render(); },
+    // La evaluación que se mira en Pruebas y en Resultados va a la par (salvo la final)
+    resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); if (ui.resEval !== 'F') ui.pruebasEval = ui.resEval; render(); },
     ficha: (d) => showFicha(d.id),
+    etqEdit: (d, el) => abrirEtq(d, el),
+    etqAdd: (d, el) => {
+      const a = alumnoDe(d), inp = el.closest('.etq-ed')?.querySelector('.etq-in');
+      const t = d.n != null ? d.n : normEtq(inp && inp.value);
+      if (!a || !t) return inp && inp.focus();
+      const primera = !Object.keys(S.etiquetas).length;
+      if (!ponerEtq(S, a, t)) { toast(`${a.nombre} ya tiene la etiqueta «${t}»`); return inp && inp.select(); }
+      trasEtq(d, el);
+      if (primera && !CLAVE) toast('Las etiquetas son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
+    },
+    etqQuitar: (d, el) => {
+      const a = alumnoDe(d);
+      if (!a) return;
+      a.etq = (a.etq || []).filter((x) => x !== d.n);
+      if (!a.etq.length) delete a.etq;
+      limpiarEtiquetas(S);
+      trasEtq(d, el);
+    },
+    etqColor: (d, el) => { if (S.etiquetas[d.n] == null) return; S.etiquetas[d.n] = Number(d.c); trasEtq(d, el); },
     closeModal: () => closeModal(),
     closePopover: () => closePopover(true),
     instalar: () => instalar(),
@@ -1633,7 +2035,7 @@
       const nombre = prompt('Nombre del grupo:', `4º ${'ABCDEFGH'[S.grupos.length] || ''}`);
       if (!nombre) return;
       const g = { id: uid(), nombre: nombre.trim(), alumnos: [], marcoId: guessMarco(nombre) };
-      S.grupos.push(g); ui.cfgGrupoId = g.id; ui.cfgTab = 'grupos'; save(); render();
+      S.grupos.push(g); ui.cfgGrupoId = g.id; save(); render();
     },
     delGrupo: (d) => {
       const g = grupoById(d.id);
@@ -1686,7 +2088,7 @@
       save(); render(); toast('Todos los criterios cuentan igual');
     },
     pctPropC: (d) => reparteCrits(d, (codes, pc) => repartoProporcional(codes.map((c) => pc[c]))),
-    cfgTab: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); render(); window.scrollTo(0, 0); },
+    cfgTab: (d) => { ponerSeccion(d.t); const t = PESTANA_DE[d.t] || 'config'; if (t !== ui.tab) return go(t); render(); window.scrollTo(0, 0); },
     cfgGrupo: (d) => {
       ui.cfgGrupoId = d.id; render();
       // En pantallas estrechas el detalle queda debajo de la lista: llevarlo a la vista
@@ -1735,19 +2137,65 @@
       if (!confirm('Última confirmación: ¿borrar todo y empezar de cero?')) return;
       closeModal();
       claveGen++; CLAVE = null;
+      RAIZ = null; ARCH = null;
       try { localStorage.removeItem(KEY); } catch (e) { /* nada */ }
       S = defaultState(); save(); ui.cfgTab = 'datos'; go('config');
       toast('Datos borrados. Puedes cargar una copia de seguridad.');
     },
     reset: () => {
-      if (!confirm('¿Borrar TODOS los datos de este dispositivo? Asegúrate de tener una copia de seguridad.')) return;
-      if (!confirm('Última confirmación: se borrarán grupos, alumnos, pruebas y notas' + (CLAVE ? ', y la contraseña.' : '.'))) return;
-      claveGen++; CLAVE = null;
-      S = defaultState(); save(); go('config');
+      const R = raiz();
+      const palabra = normPalabra(R.curso) || 'BORRAR';
+      confirmarFuerte({
+        titulo: 'Borrar todos los datos',
+        texto: `Se borrarán de este dispositivo el curso actual${(R.archivo || []).length ? ', los cursos cerrados' : ''}${CLAVE ? ' y la contraseña' : ''}. <b>No se puede deshacer</b>: solo podrás recuperarlos desde una copia de seguridad.`,
+        palabra, boton: 'Borrar todos los datos',
+        ok: () => {
+          claveGen++; CLAVE = null;
+          salirArchivo();
+          S = defaultState(); save(); reiniciarVista(); go('pruebas');
+          toast('Datos borrados: la app está vacía');
+        }
+      });
+    },
+    fuerteOk: () => {
+      const inp = $('#fuerte-in');
+      if (!fuerte || !inp || normPalabra(inp.value) !== fuerte.palabra) return;
+      const f = fuerte; fuerte = null; closeModal(); f.ok();
+    },
+    salirEjemplo: () => openModal(`<header><h2>Empezar con tus datos</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <p class="small">Se borran los datos de ejemplo${S.grupos.length ? ' (y lo que hayas añadido mientras los probabas)' : ''} y la app queda vacía, lista para importar tus grupos.</p>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn" data-act="closeModal">Seguir con el ejemplo</button>
+        <button class="btn primary" data-act="salirEjemploOk">Borrar el ejemplo y empezar</button></div>`),
+    salirEjemploOk: () => {
+      if (!S || !S.ejemplo) return closeModal();
+      const autolock = S.settings.autolock;
+      closeModal(); salirArchivo();
+      S = defaultState(); S.settings.autolock = autolock; save(); reiniciarVista(); go('pruebas');
+      toast('Listo: ya puedes importar tus grupos');
     }
   };
 
+  /* Confirmación fuerte (como al borrar un repositorio): hay que escribir una palabra para poder
+   * pulsar el botón. Para lo que no se puede deshacer. */
+  let fuerte = null;
+  const normPalabra = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  function confirmarFuerte(o) {
+    fuerte = o;
+    openModal(`<header><h2>${esc(o.titulo)}</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <div class="fuerte">
+        <p class="small">${o.texto}</p>
+        <label class="field"><span>Para confirmarlo, escribe <b class="fuerte-p">${esc(o.palabra)}</b></span>
+          <input type="text" id="fuerte-in" autocomplete="off" spellcheck="false" data-palabra="${esc(o.palabra)}"></label>
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:6px">
+          <button class="btn" data-act="closeModal">Cancelar</button>
+          <button class="btn danger-solid" id="fuerte-ok" data-act="fuerteOk" disabled>${esc(o.boton)}</button></div>
+      </div>`);
+    setTimeout(() => $('#fuerte-in')?.focus(), 0);
+  }
+
   const changes = {
+    cursoSel: (el) => (el.value ? verCurso(el.value) : volverActual()),
     pNombre: (el) => { curP().nombre = el.value.trim(); save(); render(); },
     pFecha: (el) => { curP().fecha = el.value; save(); render(); },
     pEval: (el) => { curP().eval = Number(el.value); save(); render(); },
@@ -1804,7 +2252,7 @@
       q.max = v; save(); render();
     },
     calPrueba: (el) => { ui.calPruebaId = el.value; render(); },
-    calGrupo: (el) => { ui.calGrupoId = el.value; render(); },
+    calGrupo: (el) => { ui.calGrupoId = ui.resGrupoId = el.value; render(); },
     resGrupo: (el) => { ui.resGrupoId = el.value; render(); },
     gNombre: (el) => { if (el.value.trim()) { grupoById(el.dataset.id).nombre = el.value.trim(); save(); render(); } },
     gMarco: (el) => {
@@ -1820,10 +2268,9 @@
       const v = el.value.trim();
       const primera = v && !S.grupos.some((g) => g.alumnos.some((x) => x.obs));
       if (v) a.obs = v; else delete a.obs;
-      ui.obsCambiada = true;
+      ui.obsCambiada = true; // la lista de Ajustes indica quién tiene anotaciones
       save();
-      // La marca 📝 de las tablas se actualiza al cerrar la ficha o cambiar de pantalla
-      if (primera && !CLAVE) toast('Las observaciones son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
+      if (primera && !CLAVE) toast('Las anotaciones son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
     },
     aNombre: (el) => {
       const a = grupoById(el.dataset.g).alumnos.find((x) => x.id === el.dataset.id);
@@ -1869,7 +2316,7 @@
       if (v == null || Number.isNaN(v) || v < 0) { el.value = fmtIn(S.settings.evalWeights[el.dataset.ev]); return; }
       S.settings.evalWeights[el.dataset.ev] = v; save();
     },
-    curso: (el) => { S.curso = el.value.trim(); save(); },
+    curso: (el) => { S.curso = el.value.trim(); save(); renderCursoPick(); },
     tema: (el) => { if (window.Tema) Tema.set(el.value); },
     importFile: (el) => onImportFile(el),
     importDef: () => renderImportPreview(),
@@ -1891,18 +2338,31 @@
   /* =========================================================
    * Contraseña, bloqueo y copias cifradas
    * ========================================================= */
-  const nombreCopia = (sufijo) => `carnet-de-notes_${(S.curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}${sufijo}.json`;
+  const nombreCopia = (sufijo, curso) => `carnet-de-notes_${(curso || raiz().curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}${sufijo}.json`;
 
   async function guardarCopia(cifrada) {
-    S.lastBackup = Date.now();
-    save();
+    const R = raiz();
+    R.lastBackup = Date.now();
+    if (ARCH) S.lastBackup = R.lastBackup;
+    guardarRaiz();
     if (CLAVE && cifrada) {
-      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(S));
+      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(R));
       download(nombreCopia('_cifrada'), JSON.stringify(Object.assign({ app: 'carnet-de-notes' }, sobre)), 'application/json');
     } else {
-      download(nombreCopia(''), JSON.stringify(S, null, 1), 'application/json');
+      download(nombreCopia(''), JSON.stringify(R, null, 1), 'application/json');
     }
     render();
+  }
+
+  // Guardar los datos aunque se esté consultando un curso cerrado en solo lectura
+  function guardarRaiz() {
+    if (!ARCH || ARCH.editable) return save();
+    const ed = ARCH.editable; ARCH.editable = true;
+    const e = (RAIZ.archivo || []).find((x) => x.id === ARCH.id);
+    const datos = e && e.datos;
+    save();
+    if (e) e.datos = datos; // en solo lectura, los datos del curso cerrado no cambian
+    ARCH.editable = ed;
   }
 
   function validaCopia(data) {
@@ -1918,6 +2378,7 @@
       let aviso = 'Copia cargada';
       // Una copia protegida en un dispositivo sin contraseña: se adopta la misma contraseña
       if (claveCopia && !CLAVE) { claveGen++; CLAVE = claveCopia; aviso = 'Copia cargada. Este dispositivo usa ahora la contraseña de la copia.'; }
+      salirArchivo();
       S = migrate(data); S.lastBackup = Date.now(); save(); render(); toast(aviso);
     } catch (e) { alert('No se ha podido cargar: ' + e.message); }
   }
@@ -1970,6 +2431,7 @@
   function bloquear() {
     if (!CLAVE) return;
     closeModal();
+    RAIZ = null; ARCH = null;
     S = null;
     CLAVE = null;
     render();
@@ -2096,6 +2558,259 @@
   });
 
   /* =========================================================
+   * Cerrar el curso y cursos cerrados (archivo)
+   * ========================================================= */
+  // Acciones y cambios que se permiten al consultar un curso cerrado (todo lo demás, no)
+  const LECTURA_ACT = new Set(['go', 'goCfg', 'inicio', 'selPrueba', 'pMarco', 'pEvalSel', 'volverPruebas', 'goPrueba', 'abrirPrueba', 'verPruebas',
+    'abrirP', 'pVista', 'pGrupoNav', 'verSinGrupo',
+    'goPct', 'goCalificar', 'calGrupo', 'resGrupo', 'resEval', 'ficha', 'closeModal', 'closePopover', 'explica', 'critInfo', 'print',
+    'exportXlsx', 'cfgTab', 'cfgMarco', 'cfgGrupo', 'novedades', 'verGuia', 'instalar', 'guiaInstalar', 'guiaCopias', 'bloquear',
+    'verCurso', 'volverActual', 'permitirCambios', 'terminarCambios', 'exportarCurso', 'manual']);
+  const LECTURA_CH = new Set(['calPrueba', 'calGrupo', 'resGrupo', 'tema', 'cursoSel']);
+  const AVISO_LECTURA = 'Curso cerrado: solo consulta. Para corregir algo, pulsa «Permitir cambios».';
+
+  // En solo lectura: campos desactivados y botones de edición ocultos (en la pantalla, la ficha o el popover)
+  function aplicarSoloLectura(el) {
+    if (!el || !soloLectura()) return;
+    el.querySelectorAll('input, select, textarea').forEach((i) => {
+      if (i.closest('#calgrid') || !(i.dataset.ch && LECTURA_CH.has(i.dataset.ch))) i.disabled = true;
+    });
+    el.querySelectorAll('[data-act]').forEach((b) => {
+      if (LECTURA_ACT.has(b.dataset.act)) return;
+      if (b.classList.contains('chip')) b.disabled = true; // los criterios de cada pregunta se ven, pero no se cambian
+      else b.hidden = true;
+    });
+    el.querySelectorAll('label.btn').forEach((b) => { if (b.querySelector('input[type=file]')) b.hidden = true; });
+  }
+
+  const entradaArchivo = (id) => ((raiz() || {}).archivo || []).find((x) => x.id === id);
+  const fechaCierre = (t) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const tamano = (x) => { const n = JSON.stringify(x).length; return n > 1e6 ? `${fmt(n / 1e6, 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`; };
+  function reiniciarVista() {
+    Object.assign(ui, { pruebaId: null, calPruebaId: null, calGrupoId: null, resGrupoId: null, cfgGrupoId: null, pruebasMarcoId: null, cfgMarcoId: null });
+    closeModal(); closePopover();
+  }
+
+  // Consultar un curso cerrado
+  function verCurso(id) {
+    salirArchivo();
+    const e = entradaArchivo(id);
+    if (!e) return render();
+    RAIZ = S;
+    S = Object.assign({ version: 2, archivo: RAIZ.archivo, lastBackup: RAIZ.lastBackup, updated: RAIZ.updated }, e.datos);
+    ARCH = { id, editable: false };
+    reiniciarVista();
+    go(ui.tab === 'config' && ui.cfgTab !== 'datos' ? 'resultados' : ui.tab);
+    toast(`Consultando «${e.nombre}» (curso cerrado)`);
+  }
+  function volverActual() {
+    salirArchivo();
+    reiniciarVista();
+    render();
+    toast('De vuelta al curso actual');
+  }
+
+  // Nombre del curso escolar de hoy (de septiembre a agosto) y el siguiente a uno dado
+  function cursoDeHoy() {
+    const d = new Date(), a = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
+    return `Curso ${a}-${String((a + 1) % 100).padStart(2, '0')}`;
+  }
+  function cursoSiguiente(nombre) {
+    const m = /(\d{4})\s*[-/]\s*(\d{2,4})/.exec(nombre || '');
+    if (!m) return '';
+    const a = Number(m[1]) + 1, b = String((a + 1) % 100).padStart(2, '0');
+    return nombre.replace(m[0], `${a}-${b}`);
+  }
+
+  function abrirCerrarCurso() {
+    if (ARCH) return;
+    const actual = S.curso || cursoDeHoy();
+    const siguiente = cursoSiguiente(actual) || cursoSiguiente(cursoDeHoy());
+    const nA = S.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    openModal(`<header><h2>Cerrar el curso</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <div class="stack">
+        <p class="small">El curso que tienes ahora (<b>${S.grupos.length} grupos, ${nA} alumnos, ${S.pruebas.length} pruebas</b>) pasa al <b>archivo de cursos cerrados</b>. Ahí podrás consultarlo, imprimirlo y exportarlo a Excel cuando quieras, pero no se podrá modificar sin pedirlo expresamente. Después empiezas el curso nuevo.</p>
+        <div class="form-grid">
+          <label class="field wide">Nombre del curso que cierras<input type="text" id="cc-nombre" value="${esc(actual)}" maxlength="60"></label>
+          <label class="field wide">Nombre del curso nuevo<input type="text" id="cc-nuevo" value="${esc(siguiente)}" placeholder="p. ej. Francés 2027-28" maxlength="60"></label>
+        </div>
+        <div>
+          <h3>¿Cómo empieza el curso nuevo?</h3>
+          <div class="radio-list">
+            <label><input type="radio" name="cc-modo" value="estructura" checked><span>Con la misma configuración<small>Los criterios (con tu redacción), las reglas del boletín, los pesos de las evaluaciones y los grupos con su nombre, <b>sin alumnos</b>.</small></span></label>
+            <label><input type="radio" name="cc-modo" value="cero"><span>De cero<small>Como una instalación nueva: criterios oficiales y ajustes por defecto. La contraseña se mantiene.</small></span></label>
+          </div>
+          <label class="check" style="margin-top:6px"><input type="checkbox" id="cc-pruebas"> <span>Copiar también las <b>pruebas, sin notas</b> (para reutilizar exámenes y trabajos), con los porcentajes de los criterios</span></label>
+        </div>
+        <p class="hint">Antes de cerrar se descarga una <b>copia de seguridad</b>${CLAVE ? ' cifrada' : ''} con todo. Guárdala en un sitio seguro.</p>
+        <p class="small error" id="cc-err" hidden></p>
+        <div class="row" style="justify-content:flex-end;gap:8px">
+          <button class="btn" data-act="closeModal">Cancelar</button>
+          <button class="btn primary" data-act="cerrarCursoOk">Guardar copia y cerrar el curso</button>
+        </div>
+      </div>`);
+    setTimeout(() => $('#cc-nombre')?.focus(), 0);
+  }
+
+  async function cerrarCurso() {
+    if (ARCH) return;
+    const nombre = $('#cc-nombre').value.trim(), nuevo = $('#cc-nuevo').value.trim();
+    const modo = ($('input[name="cc-modo"]:checked') || {}).value || 'estructura';
+    const conPruebas = $('#cc-pruebas').checked && modo === 'estructura';
+    const err = (m) => mostrarError('cc-err', m);
+    if (!nombre) return err('Ponle un nombre al curso que cierras (por ejemplo, «Francés 2026-27»).');
+    if (!nuevo) return err('Ponle un nombre al curso nuevo.');
+    if (nombre === nuevo) return err('El curso nuevo tiene que llamarse distinto del que cierras.');
+    if ((S.archivo || []).some((a) => a.nombre === nombre)) return err(`Ya hay un curso cerrado que se llama «${nombre}».`);
+    // 1. Copia de seguridad de todo, tal como está
+    S.curso = nombre;
+    await guardarCopia(true);
+    // 2. El curso pasa al archivo
+    const copia = (x) => JSON.parse(JSON.stringify(x));
+    const entrada = { id: uid(), nombre, cerrado: Date.now(), datos: copia(soloCurso(S)) };
+    // 3. El curso nuevo
+    const n = defaultState();
+    n.settings.autolock = S.settings.autolock;
+    if (modo === 'estructura') {
+      n.settings = copia(S.settings);
+      n.marcos = copia(S.marcos);
+      if (!conPruebas) n.marcos.forEach((m) => { if (m.calc) m.calc.pctCrit = { 1: {}, 2: {}, 3: {} }; });
+      const ids = {};
+      n.grupos = S.grupos.map((g) => { ids[g.id] = uid(); return { id: ids[g.id], nombre: g.nombre, marcoId: g.marcoId, alumnos: [] }; });
+      if (conPruebas) {
+        n.pruebas = S.pruebas.map((p) => {
+          const c = copia(p);
+          c.id = uid(); c.notas = {}; delete c.sumaAceptada;
+          c.grupos = c.grupos.map((g) => ids[g]).filter(Boolean);
+          c.preguntas.forEach((q) => (q.id = uid()));
+          return c;
+        });
+      }
+    }
+    n.curso = nuevo;
+    n.archivo = [...(S.archivo || []), entrada];
+    n.lastBackup = S.lastBackup;
+    S = migrate(n);
+    save();
+    reiniciarVista();
+    go(modo === 'estructura' ? 'grupos' : 'pruebas');
+    toast(`«${nombre}» está en el archivo. Empieza «${nuevo}»${modo === 'estructura' ? ': importa los alumnos de cada grupo' : ''}.`);
+  }
+
+  // Un curso cerrado como copia independiente (se puede cargar en otro dispositivo)
+  async function exportarCurso(id) {
+    const e = entradaArchivo(id);
+    if (!e) return;
+    const datos = Object.assign({ version: 2, archivo: [], lastBackup: null, updated: Date.now() }, JSON.parse(JSON.stringify(e.datos)));
+    if (CLAVE) {
+      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(datos));
+      download(nombreCopia('_curso_cerrado_cifrado', e.nombre), JSON.stringify(Object.assign({ app: 'carnet-de-notes' }, sobre)), 'application/json');
+    } else {
+      if (!confirm('El archivo NO irá cifrado (no tienes contraseña): cualquiera que lo tenga podrá leer las notas. ¿Continuar?')) return;
+      download(nombreCopia('_curso_cerrado', e.nombre), JSON.stringify(datos, null, 1), 'application/json');
+    }
+    toast('Copia del curso descargada. Se puede abrir con «Cargar copia» en otro dispositivo.');
+  }
+
+  function borrarCurso(id) {
+    const e = entradaArchivo(id);
+    if (!e) return;
+    const nA = e.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    confirmarFuerte({
+      titulo: 'Borrar un curso cerrado',
+      texto: `Se borrará del archivo «${esc(e.nombre)}»: ${e.datos.grupos.length} grupos, ${nA} alumnos y ${e.datos.pruebas.length} pruebas, con sus notas, etiquetas y anotaciones. <b>No se puede deshacer</b>: solo podrás recuperarlo desde una copia de seguridad que lo incluya (o con «Guardar copia» de este curso, antes de borrarlo).`,
+      palabra: normPalabra(e.nombre), boton: 'Borrar este curso',
+      ok: () => {
+        salirArchivo();
+        S.archivo = S.archivo.filter((x) => x.id !== id);
+        save(); reiniciarVista(); render();
+        toast(`«${e.nombre}» borrado del archivo`);
+      }
+    });
+  }
+
+  // Selector de curso en la cabecera
+  function renderCursoPick() {
+    const el = $('#curso-pick');
+    if (!el) return;
+    const R = raiz();
+    // Siempre a la vista (también sin cursos cerrados), para que no sorprenda al cerrar el primero
+    el.hidden = !R;
+    if (!R) { el.innerHTML = ''; return; }
+    const arch = R.archivo || [];
+    el.innerHTML = `<select data-ch="cursoSel" aria-label="Curso que estás viendo" title="${arch.length ? 'Curso que estás viendo' : 'Curso actual. Aquí aparecerán los cursos que cierres'}">
+      <option value="" ${ARCH ? '' : 'selected'}>${esc(R.curso || 'Curso actual')}</option>
+      <optgroup label="Cursos cerrados">${arch.length ? arch.slice().reverse().map((a) => `<option value="${esc(a.id)}" ${ARCH && ARCH.id === a.id ? 'selected' : ''}>📁 ${esc(a.nombre)}</option>`).join('')
+        : '<option disabled>Todavía ninguno</option>'}</optgroup></select>`;
+  }
+
+  // Aviso fijo mientras se consulta un curso cerrado
+  // Aviso fijo mientras se usan los datos de ejemplo
+  function bannerEjemplo() {
+    if (ARCH || !S.ejemplo) return '';
+    return `<div class="archbanner ejemplo noprint" role="status">
+      <div><b>Estás viendo datos de ejemplo</b><br><span class="small">Sirven para probar la app: no son tus alumnos. Cuando quieras empezar de verdad, bórralos con un clic.</span></div>
+      <button class="btn primary" data-act="salirEjemplo">Empezar con mis datos</button>
+    </div>`;
+  }
+
+  function bannerArchivo() {
+    if (!ARCH) return '';
+    const e = entradaArchivo(ARCH.id) || {};
+    return `<div class="archbanner ${ARCH.editable ? 'edit' : ''} noprint" role="status">
+      <span class="archico" aria-hidden="true">${ARCH.editable ? '✎' : '📁'}</span>
+      <div><b>${esc(e.nombre || 'Curso cerrado')}</b>${e.cerrado ? ` · cerrado el ${esc(fechaCierre(e.cerrado))}` : ''}<br>
+        <span class="small">${ARCH.editable ? 'Estás <b>corrigiendo</b> un curso cerrado: los cambios se guardan en él.' : '<b>Solo consulta</b>: puedes ver, imprimir y exportar a Excel, pero no cambiar nada.'}</span></div>
+      <div class="row" style="gap:6px;margin-left:auto">
+        ${ARCH.editable ? '<button class="btn sm primary" data-act="terminarCambios">Terminar de corregir</button>' : '<button class="btn sm" data-act="permitirCambios">Permitir cambios</button>'}
+        <button class="btn sm" data-act="volverActual">Volver al curso actual</button>
+      </div>
+    </div>`;
+  }
+
+  // Ajustes → Datos y copias mientras se consulta un curso cerrado
+  function cfgDatosArchivo() {
+    const e = entradaArchivo(ARCH.id);
+    const nA = e.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    return `<div class="card narrow stack">
+      <div>
+        <h3>${esc(e.nombre)}</h3>
+        <p class="small">Curso cerrado${e.cerrado ? ` el ${esc(fechaCierre(e.cerrado))}` : ''} · ${e.datos.grupos.length} grupos · ${nA} alumnos · ${e.datos.pruebas.length} pruebas · ocupa ${tamano(e)}.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
+          <button class="btn" data-act="exportarCurso" data-id="${esc(e.id)}">Guardar una copia de este curso</button>
+          <button class="btn primary" data-act="volverActual">Volver al curso actual</button>
+        </div>
+      </div>
+      <p class="small muted">Las copias de seguridad, la contraseña y borrar el curso del archivo se gestionan desde el curso actual.</p>
+    </div>`;
+  }
+
+  // Ajustes → Datos y copias (curso actual): cerrar el curso y lista de cursos cerrados
+  function cfgCursosCerrados() {
+    const arch = S.archivo || [];
+    return `<div>
+        <h3>Cerrar el curso</h3>
+        <p class="small">Hazlo al <b>terminar el curso</b>, cuando las notas ya sean definitivas. Al cerrarlo:</p>
+        <ul class="small conseq">
+          <li>Se descarga antes una <b>copia de seguridad</b> de todo.</li>
+          <li>El curso pasa al <b>archivo, en solo lectura</b>: podrás consultarlo, imprimirlo y exportarlo, pero no cambiarlo por error (para corregir algo puntual, «Permitir cambios»).</li>
+          <li>Empiezas el <b>curso nuevo</b>, con la misma configuración o de cero.</li>
+        </ul>
+        <button class="btn" data-act="abrirCerrarCurso" ${S.ejemplo ? 'disabled title="Son datos de ejemplo: no hay curso que cerrar"' : S.grupos.length || S.pruebas.length ? '' : 'disabled title="No hay nada que cerrar todavía"'}>Cerrar el curso…</button>
+      </div>
+      ${arch.length ? `<div>
+        <h3>Cursos cerrados</h3>
+        <table class="archtable"><tbody>${arch.slice().reverse().map((a) => `<tr>
+          <td><b>${esc(a.nombre)}</b><small>${a.cerrado ? `Cerrado el ${esc(fechaCierre(a.cerrado))} · ` : ''}${a.datos.grupos.length} grupos · ${a.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0)} alumnos · ${tamano(a)}</small></td>
+          <td class="acc"><button class="btn sm primary" data-act="verCurso" data-id="${esc(a.id)}">Consultar</button>
+            <button class="btn sm" data-act="exportarCurso" data-id="${esc(a.id)}">Guardar copia</button>
+            <button class="btn sm danger" data-act="borrarCurso" data-id="${esc(a.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>
+        <p class="small muted" style="margin-top:6px">Los cursos cerrados van incluidos en la copia de seguridad${CLAVE ? ' (cifrados)' : ''}. Son datos personales de alumnos: bórralos cuando ya no necesites conservarlos.</p>
+      </div>` : ''}`;
+  }
+
+  /* =========================================================
    * Exportar a Excel
    * ========================================================= */
   function exportXlsx() {
@@ -2170,7 +2885,7 @@
           [], ['', modo]] });
     });
     const bytes = XLSX.build(sheets);
-    download(`notas_${(S.curso || 'curso').replace(/[^\w\-]+/g, '_')}_${today()}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(`notas_${(S.curso || 'curso').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
   /* =========================================================
@@ -2327,6 +3042,7 @@
     closePopover();
     pop.innerHTML = html;
     pop.hidden = false;
+    aplicarSoloLectura(pop);
     popAnchor = anchor;
     anchor.setAttribute('aria-expanded', 'true');
     positionPopover();
@@ -2719,10 +3435,11 @@
     const m = $('#modal');
     m.innerHTML = `<div class="box">${html}</div>`;
     m.hidden = false;
+    aplicarSoloLectura(m);
   }
   function closeModal() {
     const m = $('#modal'); m.hidden = true; m.innerHTML = '';
-    if (ui.obsCambiada) { ui.obsCambiada = false; render(); } // la marca 📝 de las tablas
+    if (ui.obsCambiada) { ui.obsCambiada = false; render(); } // etiquetas o anotaciones cambiadas en la ficha
   }
 
   /* =========================================================
@@ -2730,6 +3447,7 @@
    * ========================================================= */
   function demoState() {
     const s = defaultState();
+    s.ejemplo = true; // aviso fijo arriba hasta que se empiece con los datos de verdad
     s.curso = 'Ejemplo 4º ESO';
     const nombres = [
       ['Álvarez Ruiz, Lucía', 'Benítez Mora, Hugo', 'Castro Gil, Martina', 'Díaz Prieto, Leo', 'Escobar Vela, Sofía', 'Fernández Ortega, Mateo', 'García Soto, Valeria', 'Herrera León, Pablo'],
@@ -2737,6 +3455,10 @@
     ];
     s.grupos = ['4º A', '4º B'].map((n, i) => ({ id: uid(), nombre: n, marcoId: guessMarco(n, s.marcos), alumnos: nombres[i].map((x) => ({ id: uid(), nombre: x })) }));
     const all = s.grupos.map((g) => g.id);
+    const [g4A, g4B] = s.grupos;
+    [[g4A, 1, 'NEAE'], [g4A, 1, 'Adaptación curricular'], [g4A, 5, 'Refuerzo'], [g4B, 3, 'Repetidor'], [g4B, 2, 'Plan de acogida']]
+      .forEach(([g, i, t]) => ponerEtq(s, g.alumnos[i], t));
+    g4A.alumnos[1].obs = 'Más tiempo en los exámenes escritos (informe de orientación de octubre).';
     let seed = 7;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     const mk = (nombre, ev, fecha, qs, modo = 'preguntas') => {
@@ -2772,16 +3494,22 @@
     const el = e.target.closest('[data-act]');
     // Cerrar el popover al pulsar fuera de él
     if (popAnchor && !e.target.closest('#popover') && e.target.closest('[data-act]') !== popAnchor) closePopover();
-    if (el && actions[el.dataset.act]) { e.preventDefault(); actions[el.dataset.act](el.dataset, el); return; }
+    if (el && actions[el.dataset.act]) {
+      e.preventDefault();
+      if (soloLectura() && !LECTURA_ACT.has(el.dataset.act)) return toast(AVISO_LECTURA);
+      actions[el.dataset.act](el.dataset, el); return;
+    }
     if (e.target.id === 'modal') closeModal();
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (soloLectura() && (el.matches('#calgrid input') || !(el.dataset && LECTURA_CH.has(el.dataset.ch)))) { toast(AVISO_LECTURA); return render(); }
     if (el.matches('#calgrid input')) return onGradeInput(el);
     const fn = el.dataset && changes[el.dataset.ch];
     if (fn) fn(el);
   });
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'fuerte-in') { const b = $('#fuerte-ok'); if (b) b.disabled = normPalabra(e.target.value) !== e.target.dataset.palabra; return; }
     // feedback inmediato en la tabla de notas
     if (e.target.matches('#calgrid input')) {
       const v = parseNum(e.target.value), max = Number(e.target.dataset.max);
@@ -2789,13 +3517,20 @@
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'fuerte-in') { e.preventDefault(); actions.fuerteOk(); return; }
+    if (e.key === 'Enter' && e.target.matches('.etq-in')) { e.preventDefault(); if (!soloLectura()) actions.etqAdd(e.target.dataset, e.target); return; }
     if (e.key === 'Escape' && popAnchor) return closePopover(true);
     if (e.key === 'Escape' && !$('#modal').hidden) return closeModal();
     gridKey(e);
   });
   document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
   window.addEventListener('resize', positionPopover);
-  document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'datos') render(); });
+  // Alto real de la cabecera (cambia con el ancho): para lo que se queda fijo debajo al hacer scroll
+  const medirCabecera = () => { const t = $('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); };
+  if (window.ResizeObserver && $('.top')) new ResizeObserver(medirCabecera).observe($('.top'));
+  else window.addEventListener('resize', medirCabecera);
+  medirCabecera();
+  document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'aplicacion') render(); });
   window.addEventListener('load', updateInstallBtn); // pwa.js se carga después de app.js
   window.addEventListener('scroll', () => { if (popAnchor && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
   document.addEventListener('focusin', (e) => {
@@ -2805,6 +3540,7 @@
   // Si otra pestaña cambia los datos, recargarlos
   window.addEventListener('storage', async (e) => {
     if (e.key !== KEY || !e.newValue) return;
+    salirArchivo(); // los datos han cambiado en otra pestaña: se vuelve al curso actual
     let data;
     try { data = JSON.parse(e.newValue); } catch (err) { return; }
     if (Cifrado.esSobre(data)) {

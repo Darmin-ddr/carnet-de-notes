@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Manual · Carnet de notes</title>
+  <meta name="description" content="Cómo usar Carnet de notes: grupos, pruebas, criterios, calificar, resultados, copias y cerrar el curso.">
+  <meta name="theme-color" content="#1d5c63">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css?v=__BUILD__">
+  <link rel="stylesheet" href="css/manual.css?v=__BUILD__">
+  <script src="js/tema.js?v=__BUILD__"></script>
+</head>
+<body class="manual">
+  <header class="top noprint">
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="top-inner">
+      <a class="brand" href="index.html" title="Volver a la app">
+        <img src="icons/icon.svg" alt="" width="32" height="32">
+        <div><h1>Carnet de notes</h1><p class="sub">Manual de uso</p></div>
+      </a>
+      <div class="row m-acciones">
+        <a class="btn sm primary" href="index.html">← Volver a la app</a>
+        <button class="btn sm" type="button" onclick="window.print()">Imprimir el manual</button>
+        <button class="btn sm" type="button" id="btn-chuleta">Imprimir la chuleta</button>
+        <button class="themebtn" id="theme-btn" type="button" aria-label="Cambiar tema">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="m-layout">
+    <nav class="m-indice noprint" aria-label="Índice">
+      <p class="m-indice-t">Índice</p>
+      <ol>
+        <li><a href="#que-es">Qué es</a>
+          <ol><li><a href="#pestanas">Las cinco pestañas</a></li></ol>
+        </li>
+        <li><a href="#empezar">Empezar en 10 minutos</a>
+          <ol>
+            <li><a href="#instalar">1. Abrir e instalar</a></li>
+            <li><a href="#contrasena">2. Contraseña</a></li>
+            <li><a href="#grupos">3. Grupos y alumnos</a></li>
+            <li><a href="#pruebas">4. Crear una prueba</a></li>
+            <li><a href="#calificar">5. Calificar</a></li>
+            <li><a href="#resultados">6. Ver los resultados</a></li>
+            <li><a href="#copias">7. Guardar una copia</a></li>
+          </ol>
+        </li>
+        <li><a href="#tareas">Cómo hago para…</a></li>
+        <li><a href="#calculo">Cómo se calculan las notas</a>
+          <ol>
+            <li><a href="#porcentajes">Cuánto cuenta cada criterio</a></li>
+            <li><a href="#peso-real">El peso real de una prueba</a></li>
+            <li><a href="#final">Nota final y boletín</a></li>
+          </ol>
+        </li>
+        <li><a href="#cerrar-curso">Cerrar el curso</a></li>
+        <li><a href="#privacidad">Tus datos, copias y contraseña</a></li>
+        <li><a href="#faq">Preguntas frecuentes</a></li>
+        <li><a href="#chuleta">Chuleta de una página</a></li>
+      </ol>
+    </nav>
+
+    <main class="m-texto">
+
+<section id="que-es">
+  <h2>Qué es Carnet de notes</h2>
+  <p>Una herramienta para <b>evaluar por criterios (LOMLOE)</b>: diseñas cada prueba una vez diciendo qué criterios evalúa cada pregunta, pones las notas, y la app calcula sola la nota de cada criterio, la de cada evaluación, la final y la del boletín. Trae cargados los <b>criterios oficiales de Aragón</b> de <i>Segunda Lengua Extranjera: Francés</i> de ESO, por ciclos: 1º y 2º, y 3º y 4º.</p>
+  <ul>
+    <li><b>Gratis, sin cuentas y sin anuncios.</b> Funciona en el ordenador, la tableta y el móvil, también sin conexión.</li>
+    <li><b>Tus datos no salen de tu dispositivo.</b> No hay servidor ni nube: nadie más ve las notas. Por eso es importante guardar copias (<a href="#copias">paso 7</a>).</li>
+    <li>Siempre puedes ver <b>de dónde sale cada nota</b>, con la cuenta hecha.</li>
+  </ul>
+  <p class="m-nota">¿Quieres probarla antes? Con la app vacía, la pantalla de bienvenida ofrece <span class="m-ui">Cargar ejemplo</span>. Mientras uses los datos de ejemplo, un aviso arriba te lo recuerda; cuando quieras empezar de verdad, <span class="m-ui">Empezar con mis datos</span> los borra y deja la app vacía. Con datos tuyos ya no se ofrece, para no mezclarlos nunca.</p>
+
+  <h3 id="pestanas">Las cinco pestañas</h3>
+  <dl class="m-pestanas">
+    <dt>Grupos</dt><dd>Tus grupos y sus alumnos, con sus etiquetas y su ficha. Aquí también ordenas ciclos y grupos a tu gusto.</dd>
+    <dt>Pruebas</dt><dd>Tu día a día: las pruebas de cada ciclo o grupo, por evaluación. Desde aquí las preparas (preguntas y criterios) y las calificas.</dd>
+    <dt>Resultados</dt><dd>Las notas de cada grupo: por criterio, por evaluación, la final y el boletín. Pulsa cualquier nota para ver de dónde sale.</dd>
+    <dt>Programación</dt><dd>Los criterios de cada ciclo con tu redacción, cuánto cuenta cada uno en cada evaluación y cómo se calcula la nota final y el boletín.</dd>
+    <dt>Ajustes</dt><dd>Lo que es de la app: copias de seguridad, el curso (cerrarlo y los cursos cerrados), la contraseña, la apariencia y la <b>zona de peligro</b> (borrar todo).</dd>
+  </dl>
+  <p>Pulsando el <b>logo o el nombre</b> de la app vuelves siempre al inicio: la lista de pruebas del grupo en el que estabas.</p>
+  <p>Arriba, junto a las pestañas, el <b>selector de curso</b> dice qué curso estás viendo; ahí aparecerán también los cursos que cierres (<a href="#cerrar-curso">Cerrar el curso</a>).</p>
+</section>
+
+<section id="empezar">
+  <h2>Empezar en 10 minutos</h2>
+  <p>Siete pasos, de abrir la app a tener la primera nota de evaluación y su copia de seguridad.</p>
+
+  <h3 id="instalar">1. Abrir e instalar la app</h3>
+  <p>Abre <a href="https://darmin-ddr.github.io/carnet-de-notes/"><b>darmin-ddr.github.io/carnet-de-notes</b></a>. Funciona en el navegador, pero es mejor <b>instalarla</b>: tiene su icono, funciona sin conexión y el navegador no borra sus datos al hacer limpieza.</p>
+  <ul>
+    <li><b>Ordenador (Chrome o Edge) y Android (Chrome):</b> botón <span class="m-ui">Instalar</span>, arriba.</li>
+    <li><b>iPhone y iPad (Safari):</b> botón Compartir → <i>Añadir a pantalla de inicio</i>. Ojo: la app instalada <b>no comparte los datos con Safari</b>; trabaja siempre desde el icono.</li>
+  </ul>
+  <p>La primera vez sale la guía <i>Antes de empezar</i> con estos mismos consejos. Se puede volver a ver en <i>Ajustes → Aplicación</i>.</p>
+
+  <h3 id="contrasena">2. Ponle una contraseña</h3>
+  <p>Son datos personales de menores. En <i>Ajustes → Contraseña</i> puedes protegerla con una contraseña o un PIN de 6 cifras. Con ella, los datos del dispositivo y las copias van <b>cifrados</b>, y la app se bloquea sola tras un rato sin usarla (15 minutos, se puede cambiar).</p>
+  <p class="m-aviso"><b>La contraseña no se guarda en ningún sitio.</b> Si la olvidas, los datos no se pueden recuperar salvo desde una copia de seguridad (y la copia pide la contraseña con la que se guardó).</p>
+
+  <h3 id="grupos">3. Crea tus grupos y alumnos</h3>
+  <p>En la pestaña <b>Grupos</b>:</p>
+  <ul>
+    <li><span class="m-ui">Importar alumnos</span>: descarga la plantilla Excel, pega tus listas (por ejemplo desde SIGAD): columna A el grupo, columna B el nombre. Súbela y revisa la vista previa.</li>
+    <li>O <span class="m-ui">+ Grupo</span> y, dentro del grupo, <i>Añadir alumnos pegando una lista</i> (un nombre por línea).</li>
+  </ul>
+  <p>Cada grupo usa los criterios de su ciclo, que se deducen del curso que lleva en el nombre: <b>1º</b> y <b>2º</b> → 1º y 2º ESO; <b>3º</b> y <b>4º</b> → 3º y 4º ESO. Si alguno cae mal, cámbialo en <i>Criterios de evaluación</i> del grupo.</p>
+  <figure><img src="img/manual/alumnos.png" alt="Pestaña Grupos: lista de grupos por ciclo y, a la derecha, los alumnos del grupo con sus etiquetas de color" loading="lazy" width="1168" height="666"><figcaption>Grupos por ciclo a la izquierda; a la derecha, los alumnos con sus etiquetas.</figcaption></figure>
+  <p>Al pasar el ratón por la lista de grupos aparecen unas flechas <b>▲▼</b>: con ellas <b>ordenas los ciclos y los grupos</b> a tu gusto. Ese orden es el que verás en Pruebas y en Resultados.</p>
+  <p>A cada alumno le puedes poner <b>etiquetas</b> cortas (NEAE, Refuerzo, Repetidor…). Se ven como galletas de color junto a su nombre al calificar y en Resultados. Pulsa una (o <span class="m-ui">+ etiqueta</span>) para editarlas: añadir, quitar o cambiar el color. El color de una etiqueta es el mismo en todos los alumnos.</p>
+  <p>Lo que no cabe en una etiqueta (adaptaciones, acuerdos con la familia…) va en las <b>anotaciones</b> de su ficha (<span class="m-ui">Ficha</span>), que solo se ven ahí.</p>
+
+  <h3 id="pruebas">4. Crea una prueba</h3>
+  <p>En <b>Pruebas</b> eliges arriba qué ver, <b>Por ciclo</b> o <b>Por grupo</b> (el interruptor de la derecha), y debajo la <b>evaluación</b>. Cada prueba es una tarjeta con su fecha, sus criterios, cuántos alumnos tienen ya nota, su peso y su <a href="#peso-real">peso real</a>. Por grupo, las pruebas que comparte con otros grupos lo indican («También en 4º B»).</p>
+  <figure><img src="img/manual/pruebas.png" alt="Pantalla Pruebas por grupo: cajas de ciclos con sus grupos, la evaluación elegida y las tarjetas de las pruebas con la tarjeta Nueva prueba" loading="lazy" width="1147" height="480"><figcaption>Las pruebas de un grupo en una evaluación. La última tarjeta crea una prueba nueva justo ahí.</figcaption></figure>
+  <p>La tarjeta <span class="m-ui">+ Nueva prueba</span> la crea en el grupo (o el ciclo, con todos sus grupos) y la evaluación que estás viendo, y la abre en <b>Preparar</b>:</p>
+  <ol>
+    <li>Ponle nombre, fecha y evaluación. <b>Nota sobre</b> es la escala en la que la calificas (10, 20…): en los resultados se pasa a /10.</li>
+    <li>Añade las <b>preguntas o apartados</b> (<span class="m-ui">+ Pregunta</span> o <span class="m-ui">+ Varias…</span>), con los <b>puntos</b> que vale cada una.</li>
+    <li>Debajo de cada pregunta, <b>pulsa los criterios que evalúa</b> (se ponen en verde). Con el botón <span class="m-ui">i</span> ves el texto de todos los criterios.</li>
+  </ol>
+  <figure><img src="img/manual/prueba.png" alt="Una prueba abierta en Preparar: nombre, fecha, evaluación, nota sobre, peso, grupos y cuatro preguntas con sus puntos y criterios marcados" loading="lazy" width="1147" height="749"><figcaption>Una prueba en <b>Preparar</b>: cuatro preguntas, cada una con sus puntos y sus criterios. Abajo, la suma de puntos (✓ si cuadra con la nota sobre la que se califica).</figcaption></figure>
+  <p>Si es un trabajo, un debate o una exposición con una sola nota, basta con <b>una pregunta</b> con todos sus criterios. Si los puntos no suman la nota sobre la que calificas, la app avisa y ofrece ajustarlo. Una prueba <b>sin ningún criterio no se puede calificar</b>: sus notas no contarían.</p>
+
+  <h3 id="calificar">5. Califica</h3>
+  <p>Pulsa la prueba (o <span class="m-ui">Calificar</span> en su tarjeta): se abre en su apartado <b>Calificar</b>, con una tabla de los alumnos y las preguntas. Arriba pasas de <b>Calificar</b> a <b>Preparar</b> y vuelves cuando quieras. Si la hacen varios grupos, los eliges con sus botones, que dicen cuántos alumnos tienen ya nota.</p>
+  <figure><img src="img/manual/calificar.png" alt="Una prueba abierta en Calificar: botones de sus grupos y tabla con los alumnos, los puntos de cada pregunta y la nota de la prueba" loading="lazy" width="1147" height="672"><figcaption>Los puntos de cada pregunta; la nota de la prueba se calcula sola.</figcaption></figure>
+  <ul>
+    <li>Escribe los puntos de cada pregunta. <b>Intro</b> (o la flecha abajo) baja al siguiente alumno; <b>Mayúsculas + Intro</b> o la flecha arriba, al anterior. Para pasar a la siguiente pregunta, el tabulador.</li>
+    <li><b>Por preguntas</b> o <b>Nota global</b> (arriba a la derecha): con nota global pones solo la nota de la prueba, y cuenta para todos sus criterios.</li>
+    <li><b>Casillas en blanco:</b> si el alumno tiene alguna nota en la prueba, las vacías cuentan como 0. Si las deja <b>todas</b> en blanco, <b>no se presentó</b> y la prueba no le cuenta (no es un 0). Si debe contar como 0, escribe 0.</li>
+  </ul>
+
+  <h3 id="resultados">6. Mira los resultados</h3>
+  <p>En <b>Resultados</b> eliges el grupo y la evaluación (o la final), con el mismo selector que en Pruebas: al pasar de una pestaña a otra sigues en el mismo grupo y la misma evaluación. Ves la nota de cada criterio, la de la evaluación y la del boletín.</p>
+  <figure><img src="img/manual/resultados.png" alt="Pantalla Resultados: tabla de un grupo con la nota de cada criterio, la nota de la evaluación y el boletín" loading="lazy" width="1147" height="566"><figcaption>En rojo, por debajo de 5; en verde, 9 o más. Los criterios en gris con «–» aún no se han evaluado y no cuentan.</figcaption></figure>
+  <ul>
+    <li><b>Pulsa cualquier nota</b> para ver de dónde sale, con la cuenta hecha.</li>
+    <li><b>Pulsa el nombre</b> de un alumno para ver su ficha: sus notas por evaluación, de qué pruebas sale cada criterio, sus etiquetas y sus anotaciones.</li>
+    <li><span class="m-ui">Imprimir</span> y <span class="m-ui">Exportar a Excel</span> (todas las notas de todos los grupos, por evaluación y final).</li>
+  </ul>
+  <figure><img src="img/manual/boletin.png" alt="Ventana que explica el boletín de un alumno: la media de sus criterios, la regla de redondeo y el formulario para ajustar la nota a mano" loading="lazy" width="930" height="675"><figcaption>Al pulsar el boletín: la cuenta, la regla con la que se pasa a entero y la opción de ajustarlo a mano.</figcaption></figure>
+
+  <h3 id="copias">7. Guarda una copia de seguridad</h3>
+  <p><i>Ajustes → Datos y copias → <span class="m-ui">Guardar copia</span></i> descarga un archivo con todo (cifrado si tienes contraseña). Arriba, junto al título, la app te recuerda cuándo fue la última. <b>Guarda una cada semana y siempre al cerrar una evaluación</b>, en un sitio fuera del dispositivo (tu Drive, el correo, un USB): si el dispositivo se pierde o se borran los datos del navegador, la copia es lo único que queda.</p>
+</section>
+
+<section id="tareas">
+  <h2>Cómo hago para…</h2>
+
+  <details id="t-global"><summary>…calificar un debate, una exposición o un trabajo con una sola nota</summary>
+    <p>Crea la prueba con <b>una sola pregunta</b> y marca todos los criterios que evalúa. Al calificar, elige <b>Nota global</b> y escribe la nota de cada alumno.</p></details>
+
+  <details id="t-sobre20"><summary>…calificar una prueba sobre 20 (o sobre 100)</summary>
+    <p>En la prueba, cambia <b>Nota sobre</b> a 20. Las preguntas tienen que sumar 20 puntos. En los resultados todo se pasa a /10.</p></details>
+
+  <details id="t-ausente"><summary>…que un alumno que no se presentó no tenga un 0</summary>
+    <p>Deja <b>todas</b> sus casillas de esa prueba en blanco: no se presentó y la prueba no le cuenta. Si la falta no está justificada y debe contar como 0, escribe <b>0</b>.</p></details>
+
+  <details id="t-criterio"><summary>…que un criterio cuente más que otros</summary>
+    <p><i>Programación → Criterios</i>, elige el ciclo y, en <b>Cuánto cuenta cada criterio en cada evaluación</b>, escribe el porcentaje de cada criterio en esa evaluación. Tienen que sumar 100 % (<span class="m-ui">Ajustar a 100 %</span> lo corrige manteniendo las proporciones). Ver <a href="#porcentajes">Cuánto cuenta cada criterio</a>.</p></details>
+
+  <details id="t-prueba"><summary>…que una prueba cuente más o menos</summary>
+    <p>Mira primero su <a href="#peso-real">peso real</a> en <b>Pruebas</b>. Para cambiarlo:</p>
+    <ul>
+      <li>Si comparte criterios con otras pruebas, cambia su <b>peso</b> (en su tarjeta de Pruebas o al prepararla): 2 = cuenta el doble que las demás en esos criterios.</li>
+      <li>Si es la única que evalúa sus criterios, su peso no cambia nada (la app te lo dice): cambia el <b>porcentaje de sus criterios</b>.</li>
+    </ul>
+    <p>Sirve también para «quitar peso» a un examen que salió mal: bájale el peso y mira cómo queda el peso real.</p></details>
+
+  <details id="t-subir"><summary>…tener en cuenta actividades para subir nota</summary>
+    <p>Mejor como una <b>prueba propia</b> («Actividades de mejora») con los mismos criterios, que con notas por encima del máximo: así suben la nota de esos criterios y se ve de dónde sale cada punto.</p></details>
+
+  <details id="t-ajuste"><summary>…poner a mano la nota del boletín de un alumno (por ejemplo, subir un 9,70 a 10)</summary>
+    <p>En <b>Resultados</b>, pulsa su <b>boletín</b>, elige la nota y, si quieres, escribe el motivo. Queda marcada con ✎ (la calculada se sigue viendo) y sale en el Excel. Para quitarlo, elige «Calculada».</p></details>
+
+  <details id="t-redondeo"><summary>…cambiar cómo se redondea el boletín</summary>
+    <p><i>Programación → Cálculo de notas</i>: una regla para las evaluaciones (o una para cada una) y otra para la final. Ver <a href="#final">Nota final y boletín</a>.</p></details>
+
+  <details id="t-terminos"><summary>…que salga IN, SU, BI, NT o SB junto a la nota</summary>
+    <p>En <i>Programación → Criterios</i>, casilla <b>Poner también el término en el boletín</b> (viene marcada en ESO).</p></details>
+
+  <details id="t-redaccion"><summary>…usar la redacción de los criterios de mi programación</summary>
+    <p>En <i>Programación → Criterios</i> puedes editar el texto de cada criterio, añadir o quitar criterios. <span class="m-ui">Restaurar textos oficiales</span> vuelve a los del currículo de Aragón.</p></details>
+
+  <details id="t-obs"><summary>…etiquetar a un alumno o anotar algo sobre él</summary>
+    <p><b>Etiquetas</b> (NEAE, Refuerzo…): pulsa <span class="m-ui">+ etiqueta</span> junto a su nombre (al calificar, en Resultados o en <b>Grupos</b>), o una de sus etiquetas para cambiarlas. Escribe una nueva y pulsa Intro, o elige una de las que ya usas en el curso. Al pasar el ratón por una etiqueta aparece un lápiz: se puede editar.</p>
+    <p><b>Anotaciones</b> (texto libre): en su ficha, pulsando su nombre en Resultados o <span class="m-ui">Ficha</span> en <b>Grupos</b>.</p>
+    <p>Las dos son datos sensibles: van cifradas con la contraseña y <b>no salen</b> en el Excel exportado. Si venías de una versión anterior, las observaciones cortas ya se han convertido en etiquetas y las largas siguen en la ficha como anotaciones.</p></details>
+
+  <details id="t-movil"><summary>…pasar mis datos al móvil o a otro ordenador</summary>
+    <p>En el dispositivo de origen, <span class="m-ui">Guardar copia</span>. Pásate el archivo (USB, correo, Drive) y en el otro dispositivo <span class="m-ui">Cargar copia</span>. <b>Cargar una copia sustituye todo</b> lo que hubiera en ese dispositivo. Los dispositivos <b>no se sincronizan solos</b>: trabaja siempre en el mismo, o vuelve a pasar la copia cada vez.</p></details>
+
+  <details id="t-excel"><summary>…llevar las notas a SIGAD o a mi hoja de cálculo</summary>
+    <p><span class="m-ui">Exportar a Excel</span> (en Resultados o en <i>Ajustes → Datos y copias</i>): una hoja por grupo y evaluación con la nota de cada criterio, la de la evaluación y el boletín; la final; las notas de cada prueba y los criterios usados. Ojo: el Excel <b>no va cifrado</b>.</p></details>
+
+  <details id="t-orden"><summary>…ver mis ciclos y grupos en otro orden</summary>
+    <p>En <b>Grupos</b>, pasa el ratón por la lista de la izquierda y usa las flechas <b>▲▼</b> de cada ciclo o grupo. Ese orden se usa en Pruebas y en Resultados.</p></details>
+
+  <details id="t-cerrar"><summary>…empezar el curso siguiente sin perder el anterior</summary>
+    <p>Ver <a href="#cerrar-curso">Cerrar el curso</a>.</p></details>
+
+  <details id="t-borrar"><summary>…borrarlo todo y empezar de cero</summary>
+    <p><i>Ajustes → Zona de peligro → <span class="m-ui">Borrar todos los datos…</span></i>. Antes te dice exactamente qué se borra y te ofrece guardar una copia. Como no se puede deshacer, el botón no se activa hasta que <b>escribes el nombre del curso</b> (o «BORRAR», si no tiene nombre). Si solo estabas probando con los datos de ejemplo, basta con <span class="m-ui">Empezar con mis datos</span>, en el aviso de arriba.</p></details>
+</section>
+
+<section id="calculo">
+  <h2>Cómo se calculan las notas</h2>
+  <p>Todo sale de los <b>criterios</b>. Lo vemos con un ejemplo: una alumna, la 1ª evaluación, dos pruebas.</p>
+  <div class="m-ejemplo">
+    <p><b>Examen</b> (sobre 10): pregunta 1 (4 puntos, criterio <b>1.1</b>), pregunta 2 (6 puntos, criterios <b>1.1</b> y <b>3.1</b>). Saca 3 y 3.<br>
+       <b>Trabajo</b> (nota global sobre 10, criterio <b>3.1</b>). Saca un 8.</p>
+    <ol>
+      <li><b>Un criterio en una prueba</b> = puntos de sus preguntas ÷ sus puntos máximos × 10.<br>
+        1.1 en el examen = (3 + 3) ÷ (4 + 6) × 10 = <b>6,00</b> · 3.1 en el examen = 3 ÷ 6 × 10 = <b>5,00</b> · 3.1 en el trabajo = <b>8,00</b></li>
+      <li><b>Un criterio en la evaluación</b> = media de sus notas en las pruebas de esa evaluación (según el peso de cada prueba; todas 1 = media simple).<br>
+        1.1 = <b>6,00</b> · 3.1 = (5,00 + 8,00) ÷ 2 = <b>6,50</b></li>
+      <li><b>La nota de la evaluación</b> = media de sus criterios. Si no has escrito porcentajes, todos cuentan igual:<br>
+        (6,00 + 6,50) ÷ 2 = <b>6,25</b> → boletín <b>6</b></li>
+    </ol>
+  </div>
+  <p>Pulsando cualquier nota en Resultados ves esta misma cuenta con los datos de cada alumno.</p>
+
+  <h3 id="porcentajes">Cuánto cuenta cada criterio</h3>
+  <p>Sin hacer nada, <b>todos los criterios de una evaluación cuentan igual</b>, y el reparto se ajusta solo cuando añades pruebas o criterios. Si tu programación dice otra cosa, en <i>Programación → Criterios</i> escribe el porcentaje de cada criterio en esa evaluación. En el ejemplo, con 1.1 al 30 % y 3.1 al 70 %: 6,00 × 0,30 + 6,50 × 0,70 = <b>6,35</b>.</p>
+  <figure><img src="img/manual/porcentajes.png" alt="Programación, Criterios: porcentajes de cada criterio en la 1ª evaluación (suman 110 %, en rojo) y la 2ª evaluación con todos por igual" loading="lazy" width="1118" height="657"><figcaption>A la izquierda, porcentajes escritos que aún no suman 100 %; a la derecha, una evaluación con el reparto automático.</figcaption></figure>
+  <ul>
+    <li>Cada evaluación tiene <b>sus propios</b> porcentajes.</li>
+    <li>En cuanto escribes uno, los demás se rellenan con el reparto igual para que partas de ahí.</li>
+    <li>Tienen que <b>sumar 100 %</b>. Mientras no, esa evaluación (y la final) <b>no se calcula</b> y Resultados dice por qué: así no se cuela una nota mal hecha.</li>
+    <li>Si un alumno no tiene nota en un criterio, ese criterio no cuenta para él (no es un 0) y su porcentaje se reparte entre los demás.</li>
+    <li><span class="m-ui">Todos por igual</span> vuelve al reparto automático.</li>
+  </ul>
+
+  <h3 id="peso-real">El peso real de una prueba</h3>
+  <p>Las pruebas no tienen un porcentaje fijo: <b>su valor sale de los criterios que evalúan</b>. Cada criterio reparte su parte de la nota entre las pruebas que lo evalúan. En el ejemplo, cada criterio vale el 50 %: el 1.1 solo lo evalúa el examen (50 %), y el 3.1 se reparte entre el examen y el trabajo (25 % cada uno). Así que el examen cuenta un <b>75 %</b> y el trabajo un <b>25 %</b>.</p>
+  <p>Ese es el <b>peso real</b> que ves en las tarjetas de Pruebas. Si quieres que el trabajo cuente más, súbele el <b>peso</b>: con peso 3, se queda con ¾ del 3.1 y pasa a contar un 37,5 % (el examen, un 62,5 %).</p>
+
+  <h3 id="final">Nota final y boletín</h3>
+  <ul>
+    <li><b>Nota final</b> (<i>Programación → Cálculo de notas</i>): la <b>media de las tres evaluaciones</b> (con el peso que des a cada una) o la <b>evaluación continua</b> (cada criterio con todas las pruebas del curso). A la final puede pasar la nota exacta de cada evaluación o la de su boletín.</li>
+    <li><b>Boletín</b>: la nota con dos decimales pasada a entero con la regla que elijas, distinta para las evaluaciones y la final: <b>redondear</b> (desde ,50), <b>académico</b> (desde ,75), <b>truncar</b>, <b>siempre hacia arriba</b> o <b>personalizado</b> (desde el decimal que digas). Nunca baja de 1.</li>
+    <li><b>Términos</b>: IN (1-4), SU (5), BI (6), NT (7-8), SB (9-10), como el Real Decreto 217/2022.</li>
+    <li>Un boletín <b>ajustado a mano</b> manda sobre el calculado (marcado con ✎).</li>
+  </ul>
+</section>
+
+<section id="cerrar-curso">
+  <h2>Cerrar el curso</h2>
+  <p>Al terminar el curso, cuando las notas sean definitivas, <i>Ajustes → Curso → <span class="m-ui">Cerrar el curso…</span></i>. Antes de cerrarlo se descarga una copia de seguridad; el curso pasa a un <b>archivo de cursos cerrados</b>, en solo lectura, para consultarlo cuando haga falta, y empiezas el siguiente.</p>
+  <figure><img src="img/manual/cerrar-curso.png" alt="Ventana Cerrar el curso: nombres del curso que se cierra y del nuevo, y cómo empieza el nuevo" loading="lazy" width="778" height="474"><figcaption>Antes de cerrar se descarga siempre una copia de seguridad con todo.</figcaption></figure>
+  <ul>
+    <li><b>Con la misma configuración</b>: los criterios con tu redacción, las reglas del boletín, los pesos de las evaluaciones y los grupos con su nombre, <b>sin alumnos</b> (impórtalos después). Puedes copiar también las <b>pruebas sin notas</b> para reutilizarlas.</li>
+    <li><b>De cero</b>: como una instalación nueva. La contraseña se mantiene.</li>
+  </ul>
+  <p>Para <b>consultar</b> un curso cerrado, elígelo en el <b>selector de curso</b> de arriba. Se ve todo (Resultados, fichas, de dónde sale cada nota, pruebas) y se puede <b>imprimir y exportar a Excel</b>, pero no se puede cambiar nada: un aviso lo recuerda.</p>
+  <figure><img src="img/manual/curso-cerrado.png" alt="Un curso cerrado abierto en modo consulta: aviso Solo consulta con los botones Permitir cambios y Volver al curso actual" loading="lazy" width="1240" height="681"><figcaption>Un curso cerrado: solo consulta. «Permitir cambios» para corregir algo.</figcaption></figure>
+  <ul>
+    <li>Para corregir algo (una reclamación, una nota mal puesta): <span class="m-ui">Permitir cambios</span> y, al acabar, <span class="m-ui">Terminar de corregir</span>.</li>
+    <li>Mientras lo consultas puedes <b>imprimirlo</b>, <b>exportarlo a Excel</b> y, en <i>Ajustes → Curso</i>, guardarlo <b>como copia aparte</b> (para abrirlo en otro dispositivo).</li>
+    <li>Para <b>borrarlo</b> del archivo cuando ya no haga falta conservarlo: <i>Ajustes → Curso</i>, desde el curso actual. Como no se puede deshacer, hay que escribir su nombre para confirmarlo.</li>
+    <li>Los cursos cerrados van dentro de la copia de seguridad y cifrados con la contraseña.</li>
+  </ul>
+</section>
+
+<section id="privacidad">
+  <h2>Tus datos, copias y contraseña</h2>
+  <ul>
+    <li><b>Dónde están:</b> solo en el dispositivo donde usas la app (en el almacenamiento del navegador). No hay servidor ni cuentas; nada se envía a internet.</li>
+    <li><b>Qué los puede borrar:</b> borrar los datos del navegador; en iPhone y iPad, Safari borra los de las webs que no abres en 7 días (no los de la app instalada). Por eso: <b>instálala y guarda copias</b>.</li>
+    <li><b>Contraseña:</b> cifra los datos y las copias (AES-256; la clave sale de la contraseña con 600 000 iteraciones de PBKDF2). Se bloquea sola tras el tiempo que elijas. Si se olvida, no hay forma de recuperar los datos sin una copia.</li>
+    <li><b>Lo que no va cifrado:</b> el Excel exportado y la «Copia sin cifrar…». Trátalos como un papel con notas.</li>
+    <li><b>Datos de menores:</b> las etiquetas, las anotaciones y los cursos cerrados también son datos personales. Bórralos cuando ya no los necesites: los cursos cerrados, en <i>Ajustes → Curso</i>; todo, en <i>Ajustes → Zona de peligro</i>.</li>
+  </ul>
+</section>
+
+<section id="faq">
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>La nota de la evaluación sale con «!» y no se calcula</summary>
+    <p>Hay un aviso encima de la tabla que dice por qué, con un botón para arreglarlo. Puede ser que los <b>porcentajes</b> de los criterios no sumen 100 % (o falte alguno), o que una <b>prueba con notas no tenga criterios</b>. Mientras no se arregle, la app no calcula esa nota para no dar una mal hecha.</p></details>
+  <details><summary>No me deja calificar una prueba</summary>
+    <p>Le falta algo: <b>grupos</b>, <b>preguntas</b> o <b>criterios</b>. Al pulsar Calificar la app dice qué es.</p></details>
+  <details><summary>Un criterio sale en gris con «–»</summary>
+    <p>Todavía no se ha evaluado en ninguna prueba de esa evaluación. No cuenta (no es un 0). Debajo de la tabla salen los criterios sin evaluar, como recordatorio.</p></details>
+  <details><summary>La nota no coincide con la de mi hoja de cálculo</summary>
+    <p>Si en tu hoja sumabas lo que vale cada prueba («examen 40 %, trabajo 20 %»), y aquí la nota sale de los criterios, las pruebas que evalúan muchos criterios pueden contar más. Mira su <a href="#peso-real">peso real</a> en Pruebas y ajústalo con el peso de la prueba o los porcentajes de los criterios.</p></details>
+  <details><summary>He cambiado de móvil u ordenador y no están mis datos</summary>
+    <p>Los dispositivos no se sincronizan. Carga en el nuevo la última copia de seguridad (<i>Ajustes → Datos y copias → Cargar copia</i>).</p></details>
+  <details><summary>En el iPhone no veo los datos que tenía en Safari</summary>
+    <p>La app instalada y Safari guardan los datos por separado. En Safari, guarda una copia; en la app instalada, cárgala.</p></details>
+  <details><summary>He olvidado la contraseña</summary>
+    <p>Sin ella no se pueden abrir los datos. En la pantalla de bloqueo, <i>¿Has olvidado la contraseña?</i> permite borrar los datos del dispositivo y cargar después una copia (que pedirá la contraseña con la que se guardó).</p></details>
+  <details><summary>¿Cómo sé qué ha cambiado en una versión nueva?</summary>
+    <p>La app se actualiza sola. Pulsa el número de versión, junto al título, para ver las novedades.</p></details>
+</section>
+
+<section id="chuleta" class="m-chuleta">
+  <h2>Carnet de notes · chuleta</h2>
+  <p class="m-chuleta-sub">darmin-ddr.github.io/carnet-de-notes · evaluación por criterios (LOMLOE) · los datos no salen de tu dispositivo</p>
+  <div class="m-chuleta-grid">
+    <div><h3>Empezar</h3><ol>
+      <li><b>Instálala</b> (botón Instalar; en iPhone: Compartir → Añadir a pantalla de inicio).</li>
+      <li><b>Contraseña</b>: Ajustes → Contraseña.</li>
+      <li><b>Alumnos</b>: Grupos → Importar alumnos (plantilla Excel).</li>
+      <li><b>Prueba</b>: Pruebas → ciclo o grupo y evaluación → + Nueva prueba → Preparar: preguntas, puntos y criterios.</li>
+      <li><b>Calificar</b>: abre la prueba → Calificar: puntos de cada pregunta (o nota global).</li>
+      <li><b>Resultados</b>: notas por criterio, evaluación, final y boletín.</li>
+      <li><b>Copia</b>: Ajustes → Datos y copias → Guardar copia (cada semana).</li>
+    </ol></div>
+    <div><h3>Cómo se calcula</h3><ul>
+      <li>Criterio en una prueba = sus puntos ÷ su máximo × 10.</li>
+      <li>Criterio en la evaluación = media de sus pruebas (según el peso de cada prueba).</li>
+      <li>Evaluación = media de sus criterios: todos igual o con tus porcentajes (suman 100 %).</li>
+      <li>Peso real de una prueba: lo que acaba contando según sus criterios.</li>
+      <li>Boletín: redondear, académico, truncar, hacia arriba o personalizado.</li>
+    </ul></div>
+    <div><h3>Trucos</h3><ul>
+      <li>Pulsa una <b>nota</b> para ver su cuenta; un <b>nombre</b> para la ficha; una <b>etiqueta</b> para editarla.</li>
+      <li>Todas las casillas en blanco = no presentado (no cuenta). Para un 0, escribe 0.</li>
+      <li>Boletín a mano: pulsa el boletín (✎).</li>
+      <li>Una prueba sin criterios no se puede calificar.</li>
+      <li>«!» en la nota: mira el aviso de arriba.</li>
+      <li>Por ciclo / Por grupo: cómo ver las pruebas. Orden de grupos: flechas en Grupos.</li>
+    </ul></div>
+    <div><h3>Datos y curso</h3><ul>
+      <li>Nada se sube a internet; los dispositivos no se sincronizan.</li>
+      <li>Cambiar de dispositivo: Guardar copia → Cargar copia (sustituye todo).</li>
+      <li>El Excel exportado no va cifrado.</li>
+      <li>Fin de curso: Ajustes → Curso → Cerrar el curso. Los cerrados se consultan arriba, en el selector de curso.</li>
+      <li>Borrar todo: Ajustes → Zona de peligro (hay que escribir el nombre del curso).</li>
+    </ul></div>
+  </div>
+</section>
+
+    </main>
+  </div>
+
+  <script>
+    // Imprimir solo la chuleta
+    document.getElementById('btn-chuleta').addEventListener('click', () => {
+      document.body.classList.add('solo-chuleta');
+      window.print();
+    });
+    // Al imprimir, se abren todos los apartados plegables (y luego se dejan como estaban)
+    let cerrados = [];
+    window.addEventListener('beforeprint', () => {
+      cerrados = [...document.querySelectorAll('details:not([open])')];
+      cerrados.forEach((d) => (d.open = true));
+    });
+    window.addEventListener('afterprint', () => {
+      document.body.classList.remove('solo-chuleta');
+      cerrados.forEach((d) => (d.open = false));
+      cerrados = [];
+    });
+    // Al llegar a una tarea concreta (manual.html#t-…), abrirla
+    function abrirAncla() {
+      const el = location.hash && document.getElementById(location.hash.slice(1));
+      if (el && el.tagName === 'DETAILS') el.open = true;
+    }
+    window.addEventListener('hashchange', abrirAncla);
+    abrirAncla();
+    // Alto real de la cabecera fija: para que el índice y los títulos no queden debajo
+    const cab = document.querySelector('.top');
+    const medir = () => document.documentElement.style.setProperty('--top-h', (cab ? cab.offsetHeight : 0) + 'px');
+    if (cab && window.ResizeObserver) new ResizeObserver(medir).observe(cab);
+    medir();
+    // Marcar en el índice la sección que se está leyendo
+    const enlaces = [...document.querySelectorAll('.m-indice a[href^="#"]')];
+    const destinos = enlaces.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+    // Si el índice tiene su propio scroll, que el enlace marcado quede a la vista (sin mover la página)
+    const indice = document.querySelector('.m-indice');
+    function mantenerVisible(a) {
+      if (!indice || indice.scrollHeight <= indice.clientHeight) return;
+      const r = a.getBoundingClientRect(), c = indice.getBoundingClientRect();
+      if (r.top < c.top + 30) indice.scrollTop -= c.top + 30 - r.top;
+      else if (r.bottom > c.bottom - 10) indice.scrollTop += r.bottom - (c.bottom - 10);
+    }
+    function marcar() {
+      const lim = (cab ? cab.offsetHeight : 0) + 40;
+      let actual = destinos[0];
+      destinos.forEach((el) => { if (el.getBoundingClientRect().top <= lim) actual = el; });
+      // Al final de la página, el último apartado
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) actual = destinos[destinos.length - 1];
+      enlaces.forEach((a) => {
+        const on = actual && a.getAttribute('href') === '#' + actual.id;
+        if (on === a.classList.contains('on')) return;
+        a.classList.toggle('on', on);
+        if (on) { a.setAttribute('aria-current', 'location'); mantenerVisible(a); } else a.removeAttribute('aria-current');
+      });
+    }
+    let pendiente = false;
+    window.addEventListener('scroll', () => { if (!pendiente) { pendiente = true; requestAnimationFrame(() => { pendiente = false; marcar(); }); } }, { passive: true });
+    window.addEventListener('resize', marcar);
+    marcar();
+  </script>
+</body>
+</html>
