@@ -1354,29 +1354,34 @@
     const fin = finalResult(a.id, g.id);
     const marco = marcoDeGrupo(g);
     const crits = sortedCrits(marco);
-    const evRows = EVALS.map((e) => {
+    // Una columna por evaluación: sus criterios, de qué pruebas sale cada uno y su nota
+    const hayNotas = EVALS.some((e) => crits.some((c) => fin.evs[e].crits[c.code]));
+    const colEval = (e) => {
       const r = fin.evs[e];
       const cs = crits.filter((c) => r.crits[c.code]);
-      if (!cs.length) return '';
-      return `<tr><th colspan="3" style="padding-top:14px">${EVAL_NAME[e]} · <span class="${r.nota != null && r.nota < 5 ? 'g-fail' : ''}">${r.bloqueo ? 'sin calcular (revisa el aviso en Resultados)' : fmt(r.nota)}</span></th></tr>` +
-        cs.map((c) => {
+      const nota = r.bloqueo ? '<span class="muted small">sin calcular (revisa el aviso en Resultados)</span>' : `<b class="${r.nota != null && r.nota < 5 ? 'g-fail' : ''}">${fmt(r.nota) || '—'}</b>`;
+      return `<section class="ficha-ev"><h4>${EVAL_NAME[e]}<span>${nota}</span></h4>
+        ${cs.length ? `<table class="ficha-crit">${cs.map((c) => {
           const x = r.crits[c.code];
           return `<tr><td><b ${c.desc ? `title="${esc(c.desc)}"` : ''}>${esc(c.code)}</b> ${c.desc ? `<span class="muted small cdesc">${esc(c.desc)}</span>` : ''}
             <div class="src">${x.src.map((s) => `${esc(s.prueba.nombre || 'Prueba')}: ${fmt(s.nota)}`).join(' · ')}</div></td>
-            <td></td><td class="n ${x.nota < 5 ? 'g-fail' : ''}">${fmt(x.nota)}</td></tr>`;
-        }).join('');
-    }).join('');
+            <td class="n ${x.nota < 5 ? 'g-fail' : ''}">${fmt(x.nota)}</td></tr>`;
+        }).join('')}</table>` : '<p class="muted small">Sin notas todavía.</p>'}
+      </section>`;
+    };
     openModal(`<header><div><h2>${esc(a.nombre)}</h2><span class="muted small">${esc(g.nombre)} · ${esc(marcoDeGrupo(g).nombre)}</span></div>
         <button class="btn ghost" data-act="closeModal">✕</button></header>
       <div class="ficha-evals">
         ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fmt(fin.evs[e].nota) || '—'}</b></div>`).join('')}
         <div><small>Final</small><b class="${fin.nota < 5 ? 'g-fail' : ''}">${fmt(fin.nota) || '—'}</b></div>
       </div>
-      <div class="ficha-etq"><span class="field-l">Etiquetas</span>${etqEditorHtml(g, a)}</div>
-      <label class="field ficha-obs">Anotaciones
-        <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia… Solo se ven aquí, en la ficha.">${esc(a.obs || '')}</textarea></label>
-      ${evRows ? `<button type="button" class="linkbtn ficha-desc-tog" data-act="fichaDesc" aria-expanded="${!!ui.fichaDesc}" aria-controls="ficha-crit">${ui.fichaDesc ? '▾' : '▸'} Ver la descripción de los criterios</button>
-        <table class="ficha-crit ${ui.fichaDesc ? '' : 'sin-desc'}" id="ficha-crit">${evRows}</table>` : '<p class="muted">Sin notas todavía.</p>'}`);
+      <div class="ficha-top">
+        <div class="ficha-etq"><span class="field-l">Etiquetas</span>${etqEditorHtml(g, a)}</div>
+        <label class="field ficha-obs">Anotaciones
+          <textarea rows="4" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia… Solo se ven aquí, en la ficha.">${esc(a.obs || '')}</textarea></label>
+      </div>
+      ${hayNotas ? `<button type="button" class="linkbtn ficha-desc-tog" data-act="fichaDesc" aria-expanded="${!!ui.fichaDesc}" aria-controls="ficha-crit">${ui.fichaDesc ? '▾' : '▸'} Ver la descripción de los criterios</button>
+        <div class="ficha-cols ${ui.fichaDesc ? '' : 'sin-desc'}" id="ficha-crit">${EVALS.map(colEval).join('')}</div>` : '<p class="muted">Sin notas todavía.</p>'}`, 'ancha');
   }
 
   /* =========================================================
@@ -3443,9 +3448,9 @@
   /* =========================================================
    * Modal
    * ========================================================= */
-  function openModal(html) {
+  function openModal(html, cls) {
     const m = $('#modal');
-    m.innerHTML = `<div class="box">${html}</div>`;
+    m.innerHTML = `<div class="box ${cls || ''}">${html}</div>`;
     m.hidden = false;
     aplicarSoloLectura(m);
   }

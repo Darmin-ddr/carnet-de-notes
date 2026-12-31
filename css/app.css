@@ -711,6 +711,18 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Ficha: las descripciones de los criterios, plegadas por defecto */
-.ficha-crit.sin-desc .cdesc { display: none; }
-.ficha-crit.sin-desc td b[title] { cursor: help; }
+.sin-desc .cdesc { display: none; }
+.sin-desc .ficha-crit td b[title] { cursor: help; }
 .ficha-desc-tog { display: inline-block; margin: 10px 0 2px; font-size: .85rem; }
+
+/* Ficha ancha: evaluaciones en columnas; etiquetas y anotaciones lado a lado */
+.modal .box.ancha { max-width: 1120px; }
+.ficha-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+.ficha-top .ficha-etq, .ficha-top .ficha-obs { margin: 0; }
+.ficha-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; align-items: start; }
+.ficha-ev { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 4px; min-width: 0; }
+.ficha-ev h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 2px 0 6px; font-size: .92rem; }
+.ficha-ev h4 b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.ficha-ev .ficha-crit tr:last-child td { border-bottom: 0; }
+.ficha-ev .ficha-crit td.n { width: 48px; }
+@media (max-width: 860px) { .ficha-top, .ficha-cols { grid-template-columns: minmax(0, 1fr); } }
