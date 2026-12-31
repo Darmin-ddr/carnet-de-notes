@@ -258,6 +258,7 @@
     tab: localStorage.getItem(KEY + ':tab') || 'pruebas',
     pVista: NAV.vista === 'grupo' ? 'grupo' : 'materia',
     pSub: 'calificar',
+    fichaDesc: !!localStorage.getItem(KEY + ':fichaDesc'),
     pruebaId: null,
     pruebasMarcoId: NAV.marco || null,
     pruebasEval: EVALS.includes(NAV.ev) ? NAV.ev : 1,
@@ -1360,7 +1361,7 @@
       return `<tr><th colspan="3" style="padding-top:14px">${EVAL_NAME[e]} · <span class="${r.nota != null && r.nota < 5 ? 'g-fail' : ''}">${r.bloqueo ? 'sin calcular (revisa el aviso en Resultados)' : fmt(r.nota)}</span></th></tr>` +
         cs.map((c) => {
           const x = r.crits[c.code];
-          return `<tr><td><b>${esc(c.code)}</b> ${c.desc ? `<span class="muted small">${esc(c.desc)}</span>` : ''}
+          return `<tr><td><b ${c.desc ? `title="${esc(c.desc)}"` : ''}>${esc(c.code)}</b> ${c.desc ? `<span class="muted small cdesc">${esc(c.desc)}</span>` : ''}
             <div class="src">${x.src.map((s) => `${esc(s.prueba.nombre || 'Prueba')}: ${fmt(s.nota)}`).join(' · ')}</div></td>
             <td></td><td class="n ${x.nota < 5 ? 'g-fail' : ''}">${fmt(x.nota)}</td></tr>`;
         }).join('');
@@ -1374,7 +1375,8 @@
       <div class="ficha-etq"><span class="field-l">Etiquetas</span>${etqEditorHtml(g, a)}</div>
       <label class="field ficha-obs">Anotaciones
         <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia… Solo se ven aquí, en la ficha.">${esc(a.obs || '')}</textarea></label>
-      ${evRows ? `<table class="ficha-crit">${evRows}</table>` : '<p class="muted">Sin notas todavía.</p>'}`);
+      ${evRows ? `<button type="button" class="linkbtn ficha-desc-tog" data-act="fichaDesc" aria-expanded="${!!ui.fichaDesc}" aria-controls="ficha-crit">${ui.fichaDesc ? '▾' : '▸'} Ver la descripción de los criterios</button>
+        <table class="ficha-crit ${ui.fichaDesc ? '' : 'sin-desc'}" id="ficha-crit">${evRows}</table>` : '<p class="muted">Sin notas todavía.</p>'}`);
   }
 
   /* =========================================================
@@ -1984,6 +1986,14 @@
     // La evaluación que se mira en Pruebas y en Resultados va a la par (salvo la final)
     resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); if (ui.resEval !== 'F') ui.pruebasEval = ui.resEval; render(); },
     ficha: (d) => showFicha(d.id),
+    // Descripciones de los criterios en la ficha: plegadas por defecto (se recuerda la elección)
+    fichaDesc: (d, el) => {
+      ui.fichaDesc = !ui.fichaDesc;
+      localStorage.setItem(KEY + ':fichaDesc', ui.fichaDesc ? '1' : '');
+      $('#ficha-crit')?.classList.toggle('sin-desc', !ui.fichaDesc);
+      el.setAttribute('aria-expanded', ui.fichaDesc);
+      el.textContent = (ui.fichaDesc ? '▾' : '▸') + ' Ver la descripción de los criterios';
+    },
     etqEdit: (d, el) => abrirEtq(d, el),
     etqAdd: (d, el) => {
       const a = alumnoDe(d), inp = el.closest('.etq-ed')?.querySelector('.etq-in');
@@ -2565,7 +2575,7 @@
   // Acciones y cambios que se permiten al consultar un curso cerrado (todo lo demás, no)
   const LECTURA_ACT = new Set(['go', 'goCfg', 'inicio', 'selPrueba', 'pMarco', 'pEvalSel', 'volverPruebas', 'goPrueba', 'abrirPrueba', 'verPruebas',
     'abrirP', 'pVista', 'pGrupoNav', 'verSinGrupo',
-    'goPct', 'goCalificar', 'calGrupo', 'resGrupo', 'resEval', 'ficha', 'closeModal', 'closePopover', 'explica', 'critInfo', 'print',
+    'goPct', 'goCalificar', 'fichaDesc', 'calGrupo', 'resGrupo', 'resEval', 'ficha', 'closeModal', 'closePopover', 'explica', 'critInfo', 'print',
     'exportXlsx', 'cfgTab', 'cfgMarco', 'cfgGrupo', 'novedades', 'verGuia', 'instalar', 'guiaInstalar', 'guiaCopias', 'bloquear',
     'verCurso', 'volverActual', 'permitirCambios', 'terminarCambios', 'exportarCurso', 'manual']);
   const LECTURA_CH = new Set(['calPrueba', 'calGrupo', 'resGrupo', 'tema', 'cursoSel']);

@@ -709,3 +709,8 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 .fichabtn .ico { flex: 0 0 auto; color: var(--bleu); }
 .fichadot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--bleu); box-shadow: 0 0 0 2px var(--card); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Ficha: las descripciones de los criterios, plegadas por defecto */
+.ficha-crit.sin-desc .cdesc { display: none; }
+.ficha-crit.sin-desc td b[title] { cursor: help; }
+.ficha-desc-tog { display: inline-block; margin: 10px 0 2px; font-size: .85rem; }
