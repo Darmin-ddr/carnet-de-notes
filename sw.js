@@ -36,6 +36,7 @@ const ASSETS = [
   'img/manual/alumnos.png',
   'img/manual/cerrar-curso.png',
   'img/manual/curso-cerrado.png',
+  'img/manual/ficha.png',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
