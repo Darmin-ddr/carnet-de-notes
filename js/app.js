@@ -1332,6 +1332,25 @@
     const ver = abrir && n > 0;
     ul.hidden = !ver;
     inp.setAttribute('aria-expanded', ver);
+    if (ver) colocarLista(inp, ul);
+  }
+  // La lista flota sobre la pantalla (no la recorta el scroll de la ventanita de etiquetas):
+  // debajo del campo, o encima si abajo no cabe
+  function colocarLista(inp, ul) {
+    const r = inp.getBoundingClientRect(), vh = window.innerHeight;
+    ul.style.left = r.left + 'px';
+    ul.style.width = r.width + 'px';
+    const alto = Math.min(190, ul.scrollHeight);
+    if (r.bottom + 4 + alto > vh - 8 && r.top - 4 - alto > 8) { ul.style.top = 'auto'; ul.style.bottom = (vh - r.top + 4) + 'px'; }
+    else { ul.style.bottom = 'auto'; ul.style.top = (r.bottom + 4) + 'px'; }
+  }
+  // Al hacer scroll (la página, la ficha o la ventanita), la lista abierta se cierra
+  function cerrarListasEtq(e) {
+    document.querySelectorAll('.etq-op:not([hidden])').forEach((ul) => {
+      if (e && e.target && e.target.nodeType === 1 && ul.contains(e.target)) return; // scroll dentro de la propia lista
+      const inp = ul.closest('.etq-combo')?.querySelector('.etq-in');
+      if (inp) etqLista(inp, false);
+    });
   }
   const alumnoDe = (d) => { const g = grupoById(d.g); return g && g.alumnos.find((x) => x.id === d.id); };
   function abrirEtq(d, anchor) {
@@ -3578,6 +3597,8 @@
   });
   document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
   window.addEventListener('resize', positionPopover);
+  document.addEventListener('scroll', cerrarListasEtq, { capture: true, passive: true });
+  window.addEventListener('resize', () => cerrarListasEtq());
   $('#modal')?.addEventListener('scroll', () => { if (popAnchor && $('#modal').contains(popAnchor) && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
   // Alto real de la cabecera (cambia con el ancho): para lo que se queda fijo debajo al hacer scroll
   const medirCabecera = () => { const t = $('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); };

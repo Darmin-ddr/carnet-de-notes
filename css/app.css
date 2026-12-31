@@ -735,10 +735,13 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 /* Etiquetas: buscador con la lista de las ya usadas */
 .etq-combo { flex: 1; min-width: 0; position: relative; }
 .etq-combo .etq-in { width: 100%; }
-.etq-op { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 5; list-style: none; margin: 0; padding: 4px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--card); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.etq-op { position: fixed; z-index: 70; list-style: none; margin: 0; padding: 4px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--card); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
 .etq-op li[hidden] { display: none; }
 .etq-opt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: .88rem; color: var(--ink); text-align: left; cursor: pointer; }
 .etq-opt:hover, .etq-opt:focus-visible { background: var(--bleu-soft); outline: none; }
 .etq-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .etq-pista { margin: -4px 0 0; }
 .etq-nueva { align-items: flex-start; }
+/* Dentro de una ventanita (popover), la lista de etiquetas no hereda el formato de sus listas */
+.etq-combo .etq-op { padding: 4px; }
+.etq-combo .etq-op li { display: block; padding: 0; border-radius: 0; font-size: inherit; line-height: inherit; color: inherit; }
