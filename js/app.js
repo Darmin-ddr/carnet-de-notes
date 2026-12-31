@@ -1312,11 +1312,26 @@
       ${mias.length ? `<ul class="etq-lista">${mias.map((t) => `<li>${galleta(t)}
           <span class="etq-colores" role="group" aria-label="Color de «${esc(t)}»">${ETQ_COLORES.map((nom, i) => `<button type="button" class="etq-color c${i}${i === colorEtq(t) ? ' on' : ''}" data-act="etqColor" ${d} data-n="${esc(t)}" data-c="${i}" title="${nom}" aria-label="${nom}" aria-pressed="${i === colorEtq(t)}"></button>`).join('')}</span>
           <button type="button" class="btn icon ghost danger" data-act="etqQuitar" ${d} data-n="${esc(t)}" title="Quitar «${esc(t)}» a ${esc(a.nombre)}" aria-label="Quitar «${esc(t)}»">✕</button></li>`).join('')}</ul>` : ''}
-      <div class="etq-nueva"><input type="text" class="etq-in" ${d} maxlength="${ETQ_MAX}" placeholder="Nueva etiqueta (p. ej. NEAE)" aria-label="Nueva etiqueta para ${esc(a.nombre)}" autocomplete="off">
+      <div class="etq-nueva">
+        <div class="etq-combo">
+          <input type="text" class="etq-in" ${d} maxlength="${ETQ_MAX}" placeholder="${otras.length ? 'Busca una etiqueta o escribe una nueva' : 'Nueva etiqueta (p. ej. NEAE)'}" aria-label="Etiqueta para ${esc(a.nombre)}" autocomplete="off" ${otras.length ? 'role="combobox" aria-expanded="false" aria-autocomplete="list"' : ''}>
+          ${otras.length ? `<ul class="etq-op" role="listbox" aria-label="Etiquetas ya usadas en el curso" hidden>${otras.map((t) => `<li role="option"><button type="button" class="etq-opt" data-act="etqAdd" ${d} data-n="${esc(t)}" tabindex="-1"><span class="etq-dot c${colorEtq(t)}" aria-hidden="true"></span>${esc(t)}</button></li>`).join('')}</ul>` : ''}
+        </div>
         <button type="button" class="btn sm primary" data-act="etqAdd" ${d}>Añadir</button></div>
-      ${otras.length ? `<div class="etq-sug"><span class="small muted">Ya usadas en el curso:</span> ${otras.map((t) => `<button type="button" class="etq c${colorEtq(t)}" data-act="etqAdd" ${d} data-n="${esc(t)}" title="Añadir «${esc(t)}» a ${esc(a.nombre)}"><span>+ ${esc(t)}</span></button>`).join('')}</div>` : ''}
+      ${otras.length ? `<p class="small muted etq-pista">Pulsa en el campo para elegir una de las ${otras.length} que ya usas en el curso.</p>` : ''}
       ${mias.length ? '<p class="small muted etq-nota">El color de una etiqueta es el mismo en todos los alumnos.</p>' : ''}
     </div>`;
+  }
+  // Buscador de etiquetas: lista de las ya usadas, que se filtra al escribir
+  function etqLista(inp, abrir) {
+    const ul = inp.closest('.etq-combo')?.querySelector('.etq-op');
+    if (!ul) return;
+    const q = normEtq(inp.value).toLocaleLowerCase('es');
+    let n = 0;
+    ul.querySelectorAll('li').forEach((li) => { const ok = !q || li.textContent.toLocaleLowerCase('es').includes(q); li.hidden = !ok; if (ok) n++; });
+    const ver = abrir && n > 0;
+    ul.hidden = !ver;
+    inp.setAttribute('aria-expanded', ver);
   }
   const alumnoDe = (d) => { const g = grupoById(d.g); return g && g.alumnos.find((x) => x.id === d.id); };
   function abrirEtq(d, anchor) {
@@ -1359,22 +1374,23 @@
     const colEval = (e) => {
       const r = fin.evs[e];
       const cs = crits.filter((c) => r.crits[c.code]);
-      const nota = r.bloqueo ? '<span class="muted small">sin calcular (revisa el aviso en Resultados)</span>' : `<b class="${r.nota != null && r.nota < 5 ? 'g-fail' : ''}">${fmt(r.nota) || '—'}</b>`;
+      const nota = r.bloqueo ? '<span class="muted small">sin calcular (revisa el aviso en Resultados)</span>' : `<b class="${r.nota != null && r.nota < 5 ? 'g-fail' : ''}">${nbtn(fmt(r.nota), { k: 'ev', a: a.id, ev: e, g: g.id }) || '—'}</b>`;
       return `<section class="ficha-ev"><h4>${EVAL_NAME[e]}<span>${nota}</span></h4>
         ${cs.length ? `<table class="ficha-crit">${cs.map((c) => {
           const x = r.crits[c.code];
           return `<tr><td><b ${c.desc ? `title="${esc(c.desc)}"` : ''}>${esc(c.code)}</b> ${c.desc ? `<span class="muted small cdesc">${esc(c.desc)}</span>` : ''}
             <div class="src">${x.src.map((s) => `${esc(s.prueba.nombre || 'Prueba')}: ${fmt(s.nota)}`).join(' · ')}</div></td>
-            <td class="n ${x.nota < 5 ? 'g-fail' : ''}">${fmt(x.nota)}</td></tr>`;
+            <td class="n ${x.nota < 5 ? 'g-fail' : ''}">${nbtn(fmt(x.nota), { k: 'crit', a: a.id, ev: e, c: c.code, g: g.id })}</td></tr>`;
         }).join('')}</table>` : '<p class="muted small">Sin notas todavía.</p>'}
       </section>`;
     };
     openModal(`<header><div><h2>${esc(a.nombre)}</h2><span class="muted small">${esc(g.nombre)} · ${esc(marcoDeGrupo(g).nombre)}</span></div>
         <button class="btn ghost" data-act="closeModal">✕</button></header>
       <div class="ficha-evals">
-        ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fmt(fin.evs[e].nota) || '—'}</b></div>`).join('')}
-        <div><small>Final</small><b class="${fin.nota < 5 ? 'g-fail' : ''}">${fmt(fin.nota) || '—'}</b></div>
+        ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fin.evs[e].bloqueo ? '—' : nbtn(fmt(fin.evs[e].nota), { k: 'ev', a: a.id, ev: e, g: g.id }) || '—'}</b></div>`).join('')}
+        <div><small>Final</small><b class="${fin.nota < 5 ? 'g-fail' : ''}">${fin.bloqueo ? '—' : nbtn(fmt(fin.nota), { k: 'fin', a: a.id, g: g.id }) || '—'}</b></div>
       </div>
+      <p class="small muted ficha-pista">Pulsa una nota para ver de dónde sale.</p>
       <div class="ficha-top">
         <div class="ficha-etq"><span class="field-l">Etiquetas</span>${etqEditorHtml(g, a)}</div>
         <label class="field ficha-obs">Anotaciones
@@ -2041,7 +2057,11 @@
       save(); render();
       toast(v ? `Boletín de ${a.nombre} ajustado a ${v}` : 'Vuelve a usarse el boletín calculado');
     },
-    explica: (d, el) => { const h = explicaHtml(d); if (h) openPopover(el, h); },
+    explica: (d, el) => {
+      // Las notas que se pulsan dentro de la explicación siguen en el mismo grupo
+      if (d.g) ui.explGrupoId = d.g; else if (!el.closest('#popover')) ui.explGrupoId = null;
+      const h = explicaHtml(d); if (h) openPopover(el, h);
+    },
     critInfo: (d, el) => { const m = marcoById(d.m); if (m) openPopover(el, critInfoHtml(m, pruebaById(d.p))); },
     print: () => window.print(),
     exportXlsx: () => exportXlsx(),
@@ -3236,7 +3256,8 @@
   }
 
   function explicaHtml(d) {
-    const g = grupoById(ui.resGrupoId);
+    // Desde la ficha, el grupo del alumno; desde Resultados, el que se está viendo
+    const g = grupoById(d.g || ui.explGrupoId || ui.resGrupoId);
     const a = g && g.alumnos.find((x) => x.id === d.a);
     if (!a) return '';
     if (d.k === 'crit') return explCrit(a, g, d.ev === 'C' ? null : Number(d.ev), d.c);
@@ -3526,6 +3547,7 @@
     if (fn) fn(el);
   });
   document.addEventListener('input', (e) => {
+    if (e.target.matches && e.target.matches('.etq-in')) etqLista(e.target, true);
     if (e.target.id === 'fuerte-in') { const b = $('#fuerte-ok'); if (b) b.disabled = normPalabra(e.target.value) !== e.target.dataset.palabra; return; }
     // feedback inmediato en la tabla de notas
     if (e.target.matches('#calgrid input')) {
@@ -3535,6 +3557,20 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'fuerte-in') { e.preventDefault(); actions.fuerteOk(); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest && e.target.closest('.etq-combo')) {
+      const combo = e.target.closest('.etq-combo'), inp = combo.querySelector('.etq-in');
+      const ops = [...combo.querySelectorAll('.etq-op li:not([hidden]) .etq-opt')];
+      if (combo.querySelector('.etq-op')?.hidden) etqLista(inp, true);
+      if (!ops.length) return;
+      e.preventDefault();
+      const i = ops.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') (ops[i + 1] || ops[0]).focus();
+      else if (i <= 0) inp.focus(); else ops[i - 1].focus();
+      return;
+    }
+    if (e.key === 'Escape' && e.target.closest && e.target.closest('.etq-combo') && !e.target.closest('.etq-combo').querySelector('.etq-op')?.hidden) {
+      e.preventDefault(); const inp = e.target.closest('.etq-combo').querySelector('.etq-in'); etqLista(inp, false); inp.focus(); return;
+    }
     if (e.key === 'Enter' && e.target.matches('.etq-in')) { e.preventDefault(); if (!soloLectura()) actions.etqAdd(e.target.dataset, e.target); return; }
     if (e.key === 'Escape' && popAnchor) return closePopover(true);
     if (e.key === 'Escape' && !$('#modal').hidden) return closeModal();
@@ -3542,6 +3578,7 @@
   });
   document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
   window.addEventListener('resize', positionPopover);
+  $('#modal')?.addEventListener('scroll', () => { if (popAnchor && $('#modal').contains(popAnchor) && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
   // Alto real de la cabecera (cambia con el ancho): para lo que se queda fijo debajo al hacer scroll
   const medirCabecera = () => { const t = $('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); };
   if (window.ResizeObserver && $('.top')) new ResizeObserver(medirCabecera).observe($('.top'));
@@ -3550,6 +3587,13 @@
   document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'aplicacion') render(); });
   window.addEventListener('load', updateInstallBtn); // pwa.js se carga después de app.js
   window.addEventListener('scroll', () => { if (popAnchor && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
+  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('.etq-in')) etqLista(e.target, true); });
+  // Que un clic en la lista de etiquetas no le quite el foco al campo (si no, la lista se cierra antes del clic)
+  document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.etq-opt')) e.preventDefault(); });
+  document.addEventListener('focusout', (e) => {
+    const combo = e.target.closest && e.target.closest('.etq-combo');
+    if (combo && !combo.contains(e.relatedTarget)) { const inp = combo.querySelector('.etq-in'); if (inp) etqLista(inp, false); }
+  });
   document.addEventListener('focusin', (e) => {
     if (e.target.matches('#calgrid input')) e.target.select();
   });
