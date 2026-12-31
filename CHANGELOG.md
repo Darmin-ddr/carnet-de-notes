@@ -21,6 +21,7 @@ Una interfaz nueva, ordenada según el trabajo de cada día: **Grupos · Pruebas
 - **Ajustes**, solo para la app: *Datos y copias*, *Curso*, *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
 - **Borrar todos los datos** dice exactamente qué se borra, ofrece guardar antes una copia y el botón no se activa hasta que escribes el nombre del curso. Lo mismo para borrar un curso cerrado del archivo.
 - **Datos de ejemplo**: solo se pueden cargar con la app vacía. Mientras los usas, un aviso fijo lo recuerda, con un botón para borrarlos y empezar con tus datos.
+- En *Grupos*, el botón **✎ Ficha** de cada alumno se ve como botón, con un **punto azul** si tiene anotaciones.
 - Pulsando el **logo o el nombre** de la app vuelves al inicio: la lista de pruebas del grupo en el que estabas.
 - **Manual de uso** dentro de la app: pulsa **?** arriba y se abre en la parte que explica la pantalla en la que estás. Incluye *Empezar en 10 minutos* (con capturas), *Cómo hago para…*, cómo se calculan las notas con un ejemplo hecho a mano, cerrar el curso, privacidad y copias, preguntas frecuentes y una **chuleta de una página** para imprimir. Funciona sin conexión.
 - El Excel exportado conserva las tildes en el nombre del archivo.

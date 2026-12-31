@@ -325,6 +325,8 @@
   const critByCode = (m, code) => (m ? m.criterios.find((c) => c.code === code) : null);
   const compName = (m, n) => (m && m.comps && m.comps[n] ? m.comps[n].nombre : '');
   const marcoCorto = (m) => (m ? m.nombre.replace(/^.*·\s*/, '') : '');
+  // Icono de lápiz (editar) para botones como «Ficha»
+  const ICO_EDITAR = '<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M11.3 1.7a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3l-8 8L2.8 13.5l.8-3.5 7.7-8.3zM10 4l2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
   // Etiquetas de un alumno como galletas de color. Al pulsar una (o «+», si no tiene) se editan.
   const colorEtq = (t) => (S.etiquetas[t] == null ? ETQ_COLORES.length - 1 : S.etiquetas[t]);
   const galleta = (t) => `<span class="etq c${colorEtq(t)}"><span>${esc(t)}</span></span>`;
@@ -1460,7 +1462,7 @@
           ${g.alumnos.length > 1 ? `<button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>` : ''}
         </div>
         ${g.alumnos.length ? `<div class="alist-h"><span>Nombre</span><span>Etiquetas <span class="muted">(NEAE, refuerzo…; las anotaciones, en su ficha)</span></span></div>
-          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><div class="alist-etq">${etqsHtml(g, a)}</div><span class="alist-acc"><button class="btn sm ghost" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}${a.obs ? ' (tiene anotaciones)' : ''}">Ficha${a.obs ? ' ·<span aria-hidden="true">✎</span>' : ''}</button><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></span></li>`).join('')}</ul>`
+          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><div class="alist-etq">${etqsHtml(g, a)}</div><span class="alist-acc"><button class="btn sm fichabtn" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}: notas, etiquetas y anotaciones${a.obs ? ' (tiene anotaciones)' : ''}">${ICO_EDITAR}Ficha${a.obs ? '<span class="fichadot" aria-hidden="true"></span><span class="sr">, tiene anotaciones</span>' : ''}</button><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></span></li>`).join('')}</ul>`
           : '<p class="muted small">Este grupo no tiene alumnos.</p>'}
         <details ${g.alumnos.length ? '' : 'open'}>
           <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
